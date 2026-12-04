@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Daily Assistant
 
 A mobile-first workspace for one creative team: a director's private activity timeline, notes and reminders, team assignments, delivery review, and a confirmation-based assistant. Built with Next.js App Router, TypeScript, Tailwind CSS, PostgreSQL, Prisma, Auth.js, and Zod. All persistent application records live in PostgreSQL.
@@ -190,3 +191,7 @@ Database tests cover local-day and DST boundaries, private record isolation, emp
 Physical phone microphone quality and live LLM, speech, email, and WhatsApp delivery require real devices/credentials. No real email or WhatsApp group message has been sent.
 
 Verified on 2 December 2026: lint and TypeScript passed; all three automated database/audio tests passed; the mobile browser acceptance test passed (including sign-out); the production build succeeded. The core browser workflow also passed against `next start` on port 3001. Mock reminders were dispatched once under overlapping worker runs, and the reminder CLI ran successfully. The dependency audit reported zero vulnerabilities. The app and database were run for verification and stopped afterward; use the two-terminal startup above to reopen the saved workspace.
+=======
+# Crock-assistant
+PA
+>>>>>>> 22a165beed61afddcd05454fbee73577343178d4
