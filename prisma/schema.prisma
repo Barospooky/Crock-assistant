@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  OWNER
+  EMPLOYEE
+}
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  READY_FOR_REVIEW
+  DONE
+}
+enum Visibility {
+  PRIVATE
+  TEAM
+}
+enum DeliveryState {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(EMPLOYEE)
+  timeZone String @default("Asia/Kolkata")
+  activities Activity[]
+  assigned Task[] @relation("Assignee")
+  delegated Task[] @relation("AssignedBy")
+  notes Note[]
+  reminders Reminder[]
+  proposals Proposal[]
+  identities WhatsAppIdentity[]
+  timeEntries TimeEntry[]
+  notifications Notification[]
+  devices DesktopDevice[]
+}
+model Project {
+  id String @id @default(cuid())
+  name String @unique
+  description String?
+  activities Activity[]
+  tasks Task[]
+  notes Note[]
+}
+model Activity {
+  id String @id @default(cuid())
+  authorId String
+  author User @relation(fields:[authorId], references:[id])
+  description String
+  category String @default("WORK")
+  happenedAt DateTime
+  createdAt DateTime @default(now())
+  projectId String?
+  project Project? @relation(fields:[projectId], references:[id])
+  relatedTaskId String?
+  relatedTask Task? @relation(fields:[relatedTaskId], references:[id])
+  @@index([authorId,happenedAt])
+}
+model Task {
+  id String @id @default(cuid())
+  title String
+  description String @default("")
+  assigneeId String
+  assignee User @relation("Assignee",fields:[assigneeId],references:[id])
+  assignedById String
+  assignedBy User @relation("AssignedBy",fields:[assignedById],references:[id])
+  projectId String?
+  project Project? @relation(fields:[projectId],references:[id])
+  dueAt DateTime?
+  dueDate String?
+  status TaskStatus @default(TODO)
+  deliveryLink String?
+  completedAt DateTime?
+  assignmentSource String @default("MANUAL")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  activities Activity[]
+  timeEntries TimeEntry[]
+  notifications Notification[]
+  @@index([assigneeId,status])
+}
+model Note {
+  id String @id @default(cuid())
+  authorId String
+  author User @relation(fields:[authorId],references:[id])
+  title String
+  body String
+  projectId String?
+  project Project? @relation(fields:[projectId],references:[id])
+  visibility Visibility @default(PRIVATE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model Reminder {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation(fields:[ownerId],references:[id])
+  message String
+  scheduledAt DateTime
+  state DeliveryState @default(PENDING)
+  attemptCount Int @default(0)
+  deliveredAt DateTime?
+  lockedAt DateTime?
+  nextAttemptAt DateTime @default(now())
+  lastError String?
+  createdAt DateTime @default(now())
+  notification Notification?
+  @@index([state,scheduledAt])
+}
+model Proposal {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  payload Json
+  result Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+model WhatsAppIdentity {
+  id String @id @default(cuid())
+  provider String
+  accountId String
+  externalId String
+  userId String
+  user User @relation(fields:[userId],references:[id])
+  @@unique([provider,accountId,externalId])
+}
+model IncomingAssignment {
+  id String @id @default(cuid())
+  provider String
+  accountId String
+  messageId String
+  groupId String
+  senderId String
+  text String
+  mentionId String?
+  state String
+  reason String?
+  taskId String?
+  createdAt DateTime @default(now())
+  @@unique([provider,accountId,messageId])
+}
+model EmailReceipt {
+  id String @id
+  to String
+  message String
+  createdAt DateTime @default(now())
+}
+model TimeEntry {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  taskId String
+  task Task @relation(fields:[taskId],references:[id],onDelete:Cascade)
+  startedAt DateTime
+  endedAt DateTime?
+  source String @default("TIMER")
+  note String @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  desktopSample DesktopSample?
+  @@index([userId,startedAt])
+  @@index([taskId])
+}
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  kind String
+  title String
+  body String
+  reminderId String? @unique
+  reminder Reminder? @relation(fields:[reminderId],references:[id],onDelete:Cascade)
+  taskId String?
+  task Task? @relation(fields:[taskId],references:[id],onDelete:Cascade)
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId,createdAt])
+}
+model DesktopDevice {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  name String
+  tokenHash String @unique
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime?
+  revokedAt DateTime?
+  samples DesktopSample[]
+}
+model DesktopSample {
+  id String @id
+  deviceId String
+  device DesktopDevice @relation(fields:[deviceId],references:[id],onDelete:Cascade)
+  appName String
+  idle Boolean
+  startedAt DateTime
+  endedAt DateTime
+  timeEntryId String? @unique
+  timeEntry TimeEntry? @relation(fields:[timeEntryId],references:[id],onDelete:SetNull)
+  createdAt DateTime @default(now())
+  @@index([deviceId,startedAt])
+}
