@@ -1,0 +1,72 @@
+name: Build Screen Time Installers (Windows & macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-screentime.txt pyinstaller
+
+      - name: Build Windows executable
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir `
+            --name "ScreenTime" `
+            --icon "config/jarvis.ico" `
+            --add-data "config/jarvis.ico;config" `
+            screentime_app.py
+
+      - name: Zip Windows app
+        run: Compress-Archive -Path "dist/ScreenTime" -DestinationPath "ScreenTime-Windows.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTime-Windows
+          path: ScreenTime-Windows.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install minimal dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-screentime.txt pyinstaller
+
+      - name: Build macOS .app bundle
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir \
+            --name "ScreenTime" \
+            --osx-bundle-identifier "com.screentime.app" \
+            --add-data "config/jarvis.ico:config" \
+            screentime_app.py
+
+      - name: Create macOS .dmg installer
+        run: |
+          mkdir -p dmg_root
+          cp -R "dist/ScreenTime.app" dmg_root/
+          ln -s /Applications dmg_root/Applications
+          hdiutil create -volname "ScreenTime" -srcfolder dmg_root -ov -format UDZO "ScreenTime-Mac-AppleSilicon.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTime-Mac
+          path: ScreenTime-Mac-AppleSilicon.dmg

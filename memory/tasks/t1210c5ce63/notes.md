@@ -1,0 +1,1 @@
+- [20:47] Researched nonprofit operational requirements across governance, finance, legal compliance, HR/volunteers, insurance, tech stack, and state registrations. Preparing comprehensive operational manual.

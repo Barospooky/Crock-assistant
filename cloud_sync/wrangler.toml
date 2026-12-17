@@ -1,0 +1,13 @@
+name = "crocks-screen-time"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Create a free KV namespace in Cloudflare Dashboard (or `npx wrangler kv namespace create SCREEN_TIME_KV`)
+# and paste its ID below before running `npx wrangler deploy`.
+[[kv_namespaces]]
+binding = "screentime"
+id = "069b98ff7c5f4bcb89aacbb4533ccae3"
+
+# Set these two secrets (never put them in this file):
+#   npx wrangler secret put SYNC_SECRET
+#   npx wrangler secret put VIEW_PASSWORD

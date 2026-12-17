@@ -1,0 +1,5 @@
+# Minimal dependencies for the standalone Screen Time desktop app (Windows & macOS)
+PyQt6>=6.6
+psutil>=5.9
+qrcode[pil]>=7.4
+Pillow>=10.0
