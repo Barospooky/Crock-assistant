@@ -1,88 +1,190 @@
-# Screen Time — Client Setup & User Guide
+# Screen Time – Client Setup & User Guide
 
-Welcome! **Screen Time** quietly tracks how much time you spend in each app and category (Design, Video Editing, Audio & Voice, Productivity, Communication, Coding & Dev, Research, Social Media, Entertainment, System) and lets you view it on your **laptop** or **phone** from anywhere — even when your laptop is closed or turned off.
+## Welcome to Screen Time!
+
+Screen Time helps you understand how you spend your time on your laptop. It automatically tracks active applications and websites, organizes your activity into clear categories, and displays your daily usage through an easy-to-understand dashboard.
+
+You can view your activity on both your **laptop** and **mobile phone**, even when your laptop is switched off (using the latest synced data).
 
 ---
 
 ## Before You Start
 
-You should have these **4 items** from your setup contact:
-1. The installer for your laptop:
-   - **Mac (M1/M2/M3/M4):** [Download `ScreenTime-Mac-AppleSilicon.dmg`](https://drive.google.com/file/d/18VSRcIPLXqvelALASXeVIGyeTWgNmf7v/view?usp=sharing)
-   - **Windows:** [Download `ScreenTime-Windows.zip`](https://drive.google.com/file/d/1WKNnw3WvPoB61WjK18KgCBv4b-hcYSG0/view?usp=sharing)
-2. **Cloud Link** (looks like `https://your-name.workers.dev`)
-3. **Sync Secret** (a private key for your laptop)
-4. **Phone Password** (a private password you enter once on your phone)
+You will need the following items:
+- **Screen Time application installer** for your laptop (links below).
+- **Cloud Link** – your private dashboard connection URL.
+- **Sync Secret** – your private synchronization key.
+- **Phone Password** – the password used to access your dashboard on your phone.
+
+Your **Cloud Link**, **Sync Secret**, and **Phone Password** will be shared with you separately.
 
 ---
 
-## 1. Install the App
+## STEP 1: Download & Install Screen Time
 
-### On macOS (M1 / M2 / M3 / M4)
-1. Double-click **`ScreenTime-Mac-AppleSilicon.dmg`**.
-2. Drag **`ScreenTime.app`** into the **`Applications`** folder.
-3. Open **Applications**, **right-click `ScreenTime.app` → Open → Open**.
-   - *(Mac shows an "unidentified developer" message only on the very first launch because it isn't from the App Store. After the first time, it opens normally.)*
-4. If macOS asks for **Automation** permission (to read active browser tabs like Gmail, WhatsApp Web, Notion, or Figma), click **OK / Allow**.
+Choose the download that matches your laptop.
 
-> **If you accidentally clicked "Don't Allow":**
-> Open **System Settings → Privacy & Security → Automation**, find **ScreenTime**, and turn ON your browser (Chrome / Safari / Edge / etc.).
+### A. For Mac Users (M1 / M2 / M3 / M4)
 
-### On Windows
-1. Right-click **`ScreenTime-Windows.zip`** → **Extract All…**
-2. Move the extracted **`ScreenTime`** folder somewhere permanent (for example, `Documents\ScreenTime` or `C:\Apps\ScreenTime`).
-3. Open the folder and double-click **`ScreenTime.exe`**.
-   - *(If Windows Defender SmartScreen appears on first launch, click **More info → Run anyway**.)*
+**[DOWNLOAD SCREEN TIME FOR MAC – DMG](https://drive.google.com/file/d/18VSRcIPLXqvelALASXeVIGyeTWgNmf7v/view?usp=sharing)**
+
+**Installation instructions:**
+1. Click the download link above.
+2. Download `ScreenTime-Mac-AppleSilicon.dmg`.
+3. Open your **Downloads** folder.
+4. Double-click the downloaded `.dmg` file.
+5. A window containing `ScreenTime.app` will appear.
+6. Drag **`ScreenTime.app`** into the **`Applications`** folder.
+7. Open your Mac's **Applications** folder.
+8. Find **ScreenTime** and **right-click** it.
+9. Select **Open → Open** if macOS displays its first-launch security warning.
+
+**Allow Automation Permission**
+When macOS asks for permission to access other applications, click **Allow**. This permission helps Screen Time identify browser tabs and categorize websites such as Gmail, WhatsApp Web, Notion, Canva, and Figma.
+
+If you missed the permission prompt:
+1. Open **System Settings**.
+2. Go to **Privacy & Security**.
+3. Select **Automation**.
+4. Find **ScreenTime**.
+5. Enable the requested access to your browser and **System Events**, if listed.
+
+Your Mac installation is complete!
+
+### B. For Windows Users
+
+**[DOWNLOAD SCREEN TIME FOR WINDOWS – ZIP](https://drive.google.com/file/d/1WKNnw3WvPoB61WjK18KgCBv4b-hcYSG0/view?usp=sharing)**
+
+**Installation instructions:**
+1. Click the download link above.
+2. Download `ScreenTime-Windows.zip`.
+3. Open your **Downloads** folder.
+4. Right-click the downloaded ZIP file.
+5. Select **Extract All…**.
+6. Open the extracted **`ScreenTime`** folder.
+7. Find **`ScreenTime.exe`**.
+8. Double-click **`ScreenTime.exe`** to launch the application.
+
+If Windows SmartScreen displays a warning:
+1. Click **More info**.
+2. Select **Run anyway** (only if this is the installer supplied by your trusted Screen Time setup contact).
+
+Your Windows installation is complete!
 
 ---
 
-## 2. Configure Cloud Settings (One Time — 1 Minute)
+## STEP 2: Configure Cloud Settings
 
-1. In the top bar of the **Screen Time** app, click **`CLOUD SETTINGS`**.
-2. Fill in:
-   - **Cloudflare Worker URL:** paste your **Cloud Link** *(starts with `https://`, no slash at the end needed)*
-   - **Sync Secret:** paste your **Sync Secret** *(click **Show** to double-check)*
-   - **Sync Every (Minutes):** leave at **`5`** *(recommended)*
-3. Check **`Start silently in background when I log in`** so tracking starts automatically whenever you turn on your laptop.
-4. Click **`Test`** — wait for the green message:
+This is a one-time setup that connects your laptop application to your private cloud dashboard. Follow these instructions on your laptop.
+
+### 1. Open Cloud Settings
+1. Launch the **Screen Time** application.
+2. Find the **`CLOUD SETTINGS`** button in the top section of the application.
+3. Click it to open the Cloud Settings window.
+
+### 2. Enter Your Cloud Details
+- **A. Cloudflare Worker URL**
+  Paste the **Cloud Link** provided by your setup contact. It should look like `https://your-name.workers.dev`. Make sure there are no extra spaces.
+- **B. Sync Secret**
+  Paste the private **Sync Secret** provided to you. This allows your laptop to securely upload your activity data. Use the **Show** button if you want to check what you entered.
+- **C. Sync Every (Minutes)**
+  Keep the default value at **`5`**. This means your dashboard will receive updates approximately every five minutes while your laptop application is running.
+- **D. Start Silently in Background When I Log In**
+  Enable this checkbox so Screen Time starts automatically when you log in to your laptop.
+
+### 3. Test Your Cloud Connection
+1. After entering your details, click the **`Test`** button.
+2. Wait for the connection check to finish.
+3. Look for the success message:
    > `Connected! Worker /health replied OK.`
-5. Click **`Save & Sync`**.
-   - The bottom bar will turn green: **`● TRACKING LIVE · CLOUD SYNC ON`**.
-   - Your first sync uploads immediately, then updates automatically every 5 minutes (and whenever you close/quit).
+
+If you see this message, your cloud connection is working.
+
+### 4. Save Your Settings
+1. Click **`Save & Sync`**.
+2. Screen Time will save your configuration and start your first synchronization.
+3. Check the bottom status bar for:
+   > **`● TRACKING LIVE · CLOUD SYNC ON`**
+
+Cloud setup is complete! Your activity will synchronize automatically while the application is running and connected to the internet.
 
 ---
 
-## 3. Connect Your Phone (One Time — 1 Minute)
+## STEP 3: Connect Your Mobile Phone
 
-1. In the top bar of the **Screen Time** app, click **`CONNECT PHONE`**.
-2. A QR code will appear on screen.
-3. **Scan the QR code** with your phone camera *(works on Wi-Fi **or** 4G/5G mobile data — no need to be on the same Wi-Fi!)*.
-4. Enter your **Phone Password** once and tap **`UNLOCK`**.
-   - Your phone stays signed in for **1 year**.
-5. *(Recommended)* Pin it like a real app:
-   - **iPhone (Safari):** tap **Share** → **Add to Home Screen** → **Add**.
-   - **Android (Chrome):** tap **⋮ Menu** → **Add to Home screen** / **Install app**.
+You can access your Screen Time dashboard directly from your phone.
+
+### 1. Generate Your QR Code
+1. Open **Screen Time** on your laptop.
+2. Click the **`CONNECT PHONE`** button.
+3. A QR code will appear on your screen.
+
+### 2. Open the Dashboard on Your Phone
+1. Open your phone's camera and scan the QR code displayed on your laptop.
+2. Open the link that appears.
+3. Enter the **Phone Password** provided by your setup contact.
+4. Tap **`UNLOCK`**.
+
+You should now see your personal Screen Time dashboard. Your phone stays signed in for up to **1 year**, unless browser data is cleared or your access credentials change.
+
+### 3. Add Screen Time to Your Home Screen
+For easier access, add the dashboard to your phone's home screen:
+
+- **For iPhone (Safari):** Tap the **Share** icon → **Add to Home Screen** → **Add**.
+- **For Android (Chrome):** Tap the **⋮ menu** → **Add to Home screen** or **Install app** → follow the prompts.
+
+> **Note:** Your phone can access the dashboard using **Wi-Fi or mobile data (4G/5G)**. It does not need to be connected to the same Wi-Fi network as your laptop.
 
 ---
 
-## 4. Everyday Use
+## STEP 4: Understanding Your Dashboard
 
-- **Switching dates:** Use **`Today`**, **`Yesterday`**, **`‹` / `›`**, or the **calendar date picker** on either your laptop or phone.
-- **Category Donut Chart:** Hover (laptop) or tap (phone) any slice or category row to highlight it and see exact time and percentage in the center.
-- **Closing the window (`×`):** Hides the app to the **menu bar (Mac)** or **system tray (Windows)**. Tracking and cloud sync **keep running silently**.
-- **Opening it again:** Click the **Screen Time** icon in your menu bar / system tray → **Open Screen Time**.
-- **Quitting completely:** Click the tray / menu bar icon → **Quit Screen Time**.
-- **Laptop turned off:** Your phone **still opens** and shows everything synced up to the last time the laptop was on!
+Your Screen Time dashboard helps you understand your daily activity at a glance.
+
+- **Today & Yesterday:** Select **`Today`** to view the current day, **`Yesterday`** for the previous day, or use the **`‹` / `›`** arrows and calendar picker to view other available dates.
+- **Time by App:** Shows exact desktop app and website names (such as Canva, Figma, WhatsApp Web, Gmail, YouTube, etc.), automatically merged across browsers (Chrome, Edge, Safari, Brave, Arc, Comet, Opera, Vivaldi, and Firefox) with no double counting.
+- **Category Donut Chart:** Groups your activity into color-coded categories:
+  - **Design** *(violet)*
+  - **Video Editing** *(orange)*
+  - **Audio & Voice** *(lime green)*
+  - **Productivity** *(yellow)*
+  - **Communication** *(emerald green)*
+  - **Coding & Dev** *(red)*
+  - **Research** *(cyan)*
+  - **Social Media** *(pink)*
+  - **Entertainment** *(bronze)*
+  - **System** *(slate gray)*
+  - **Other** *(royal blue)*
+
+Hover over a chart slice on your laptop or tap a slice on your phone to see its exact time and percentage.
 
 ---
 
-## 5. Quick Troubleshooting
+## STEP 5: Everyday Usage
 
-| Issue | Fix |
+- **When you close the application window (`×`):** Screen Time hides in the system tray (Windows) or menu bar (Mac). Tracking and cloud synchronization continue running in the background.
+- **To open the application again:** Click the **Screen Time** icon in your system tray or menu bar and select **Open Screen Time**.
+- **To quit the application completely:** Click the **Screen Time** tray or menu bar icon and select **Quit Screen Time**.
+- **When your laptop is switched off:** Your phone dashboard remains accessible and displays the latest successfully synchronized information. New activity cannot be collected while your laptop is off; tracking resumes when you turn it on and Screen Time starts again.
+
+---
+
+## STEP 6: Quick Troubleshooting
+
+| Problem | What to do |
 |---|---|
-| **`Test` shows an error in Cloud Settings** | Double-check the URL starts with `https://` and has no extra spaces or typos, and verify you have internet access. |
-| **Phone opens but shows no data yet** | Wait 1–2 minutes after clicking **Save & Sync**, then tap **↻ Refresh** on your phone. Make sure the desktop footer says **`CLOUD SYNC ON`**. |
-| **Mac tracks `0s` or doesn't separate Gmail / Notion / YouTube tabs** | Check **System Settings → Privacy & Security → Automation** and allow **ScreenTime** to access **System Events** and your browser. |
-| **Phone asks for password again** | Happens only if you cleared your phone browser's cookies/site data or the password was changed. Just enter your **Phone Password** again. |
-| **App doesn't start after restarting laptop** | Open **`CLOUD SETTINGS`**, confirm **`Start silently in background when I log in`** is checked, and click **`Save & Sync`**. |
-| **Want to stop cloud sync** | Open **`CLOUD SETTINGS`**, clear both the URL and Sync Secret fields, and click **`Save & Sync`**. Local tracking continues on your laptop. |
+| **Cloud connection test fails** | Check your internet connection and verify the Cloud Link starts with `https://` with no extra spaces. |
+| **Phone dashboard shows no data** | Wait 1–2 minutes for synchronization, confirm the bottom bar says **`CLOUD SYNC ON`**, and refresh the phone dashboard. |
+| **Mac does not identify browser tabs** | Open **System Settings → Privacy & Security → Automation** and allow **ScreenTime** access to **System Events** and your browser. |
+| **Phone asks for the password again** | Enter your Phone Password again. This can happen if browser cookies or site data are cleared. |
+| **Application does not start automatically** | Open **`CLOUD SETTINGS`**, check **Start silently in background when I log in**, and click **`Save & Sync`**. |
+| **Dashboard does not show recent activity** | Make sure your laptop is ON, **Screen Time** is running, and internet access is available. |
+| **Want to stop cloud synchronization** | Open **`CLOUD SETTINGS`**, clear both the URL and Sync Secret fields, and click **`Save & Sync`**. Local tracking continues. |
+
+---
+
+## You're All Set!
+
+Your Screen Time application is now ready to use. You can monitor your daily activity from your laptop, access your dashboard from your phone, and review your synchronized history whenever you need it.
+
+Thank you for using **Screen Time**!
