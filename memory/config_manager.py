@@ -343,6 +343,28 @@ def get_brief_enabled() -> bool:
     return load_api_keys().get("morning_brief_enabled", True)
 
 
+def get_focus_mode() -> bool:
+    return bool(load_api_keys().get("focus_mode", False))
+
+
+@_locked
+def save_focus_mode(enabled: bool) -> None:
+    data = _read_for_write()
+    data["focus_mode"] = bool(enabled)
+    _write_config(data)
+
+
+def get_run_in_background() -> bool:
+    return bool(load_api_keys().get("run_in_background", False))
+
+
+@_locked
+def save_run_in_background(enabled: bool) -> None:
+    data = _read_for_write()
+    data["run_in_background"] = bool(enabled)
+    _write_config(data)
+
+
 @_locked
 def save_brief_enabled(enabled: bool) -> None:
     ensure_config_dir()

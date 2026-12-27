@@ -23,6 +23,18 @@ if _platform.system() == "Windows":
 # down on startup. Reconfiguring to UTF-8 with a replacement fallback costs
 # nothing and makes the app launch the same way in every locale.
 import sys as _sys
+if "--reminder-notify" in _sys.argv:
+    # Packaged builds execute the same guarded notification script, without
+    # starting Qt, a microphone, or an AI session.
+    import re as _re
+    import runpy as _runpy
+    from pathlib import Path as _Path
+    _index = _sys.argv.index("--reminder-notify")
+    _task = _sys.argv[_index + 1] if len(_sys.argv) > _index + 1 else ""
+    if not _re.fullmatch(r"CROCKSReminder_[0-9a-f]{32}", _task):
+        raise SystemExit("Invalid reminder identifier")
+    _runpy.run_path(str(_Path.home() / ".jarvis" / "reminders" / (_task + ".py")), run_name="__main__")
+    raise SystemExit(0)
 
 for _stream in ("stdout", "stderr"):
     try:
@@ -64,7 +76,7 @@ from memory.daily_log import record_event as record_daily_event
 # Only tools that are tied to live-session state stay inline in this file
 # (screen_process, close_camera, save_memory, manage_monitor, shutdown_jarvis,
 # system_status).
-from core import inputlock, outcome
+from core import inputlock, outcome, focus
 from core.action_loader import strip_meta
 from actions.screen_processor  import _capture_camera, _capture_screen
 from actions.system_monitor    import SystemMonitor, get_system_status
@@ -664,6 +676,7 @@ class JarvisLive:
         self.ui.on_text_command   = self._on_text_command
         self.ui.on_remote_clicked = self._make_remote_key
         self.ui.on_interrupt      = self.interrupt
+        self.ui.on_focus_change   = self._on_focus_change
         self.ui.on_voice_change   = self._on_voice_change     # voice picker → rebuild session
         self.ui.on_audio_device_change = self._on_audio_device_change
         self._reconnect_event: asyncio.Event | None = None
@@ -1011,6 +1024,10 @@ class JarvisLive:
                 pass
 
     def _routine_ready(self) -> bool:
+        if focus.enabled():
+            # Consume due notifications silently instead of queuing a burst
+            # for when Focus Mode ends. OS reminder popups are independent.
+            return True
         if not getattr(self, "session", None) or not getattr(self, "_loop", None):
             return False
         # Locked: nothing is said to whoever sits at the computer by itself.
@@ -1026,7 +1043,21 @@ class JarvisLive:
         return True
 
     def _routine_say(self, text: str) -> None:
+        routine = self._routines.firing() if self._routines else None
+        options = routine.get("options", {}) if isinstance(routine, dict) else {}
+        if options.get("managed_reminder"):
+            from core.reminders import voice_allowed
+            if not voice_allowed(options["managed_reminder"], options.get("revision")):
+                return
         record_daily_event("routine", "Reminder", detail=text, status="done")
+        if focus.enabled():
+            self.ui.write_log(f"REMINDER: {text}")
+            routine = self._routines.firing() if self._routines else None
+            # The reminder tool already registered an independent OS popup.
+            # Voice-only routines need their own silent popup in Focus Mode.
+            if not routine or routine.get("source") != "reminder":
+                self.ui.show_notification("CROCKS Reminder", text)
+            return
         self.plugin_say(
             "[REMINDER — the user asked earlier to be reminded of this now]\n"
             f"{text}\n"
@@ -1034,6 +1065,8 @@ class JarvisLive:
         )
 
     def _routine_builtin(self, name: str, options: dict) -> None:
+        if focus.enabled():
+            return
         loop = getattr(self, "_loop", None)
         if not loop or not self.session:
             raise RuntimeError("the assistant is not connected")
@@ -1050,7 +1083,7 @@ class JarvisLive:
 
     async def _routine_checkin(self, options: dict) -> None:
         """The proactive check-in, when the routine says the moment has come."""
-        if not self.session:
+        if not self.session or focus.enabled():
             return
         self._proactive.mark_triggered()
         try:
@@ -1073,6 +1106,8 @@ class JarvisLive:
 
     async def _routine_news_watch(self) -> None:
         """New headlines on the watched topics, said aloud — one routine run."""
+        if focus.enabled():
+            return
         try:
             alerts = await asyncio.to_thread(monitor_check_all)
             if not alerts:
@@ -1106,12 +1141,18 @@ class JarvisLive:
         exactly like a proactive check-in; Gemini phrases it naturally in the
         user's language. Silently a no-op when no session is connected.
         """
+        if focus.enabled():
+            self.ui.write_log("SYS: Background voice update silenced by Focus Mode.")
+            return
         loop = getattr(self, "_loop", None)
         if not loop or not self.session:
             return
 
         async def _say():
             try:
+                if focus.enabled():
+                    self.ui.write_log("SYS: Background voice update silenced by Focus Mode.")
+                    return
                 await self.session.send_client_content(
                     turns={"role": "user", "parts": [{"text": instruction}]},
                     turn_complete=True,
@@ -1401,7 +1442,23 @@ class JarvisLive:
                 pass
         self.ui.write_log("SYS: Interrupted — listening...")
 
+    def _on_focus_change(self, enabled: bool) -> None:
+        if not enabled or self._loop is None:
+            return
+        def drain():
+            for queue in (self.out_queue, self.audio_in_queue):
+                if queue is not None:
+                    while not queue.empty():
+                        queue.get_nowait()
+            self.set_speaking(False)
+            self._visemes.reset()
+            self._play_cursor = 0.0
+        self._loop.call_soon_threadsafe(drain)
+
     def speak(self, text: str):
+        if focus.enabled():
+            self.ui.write_log(f"UPDATE: {text}")
+            return
         if not self._loop or not self.session:
             return
         asyncio.run_coroutine_threadsafe(
@@ -1851,10 +1908,12 @@ class JarvisLive:
         while True:
             try:
                 msg = await asyncio.wait_for(self.out_queue.get(), timeout=45)
+                if focus.enabled():
+                    continue
             except asyncio.TimeoutError:
                 # A muted Live session has no mic frames. Send 20 ms of synthetic
                 # silence only, never microphone samples or conversational text.
-                if self._engine is not None or not self.ui.muted or self._phone_active:
+                if self._engine is not None or (not self.ui.muted and not focus.enabled()) or self._phone_active:
                     continue
                 msg = {"data": bytes(SEND_SAMPLE_RATE // 50 * 2), "mime_type": "audio/pcm;rate=16000"}
             # Gemini 3.x Live rejects the old realtime_input.media_chunks field
@@ -1869,11 +1928,21 @@ class JarvisLive:
                 )
             )
 
+    def _enqueue_mic_audio(self, queue, chunk):
+        """Run on the event loop; keep fresh audio if the sender falls behind."""
+        if focus.enabled() or queue is not self.out_queue or queue is None:
+            return  # A callback from a session that has already ended.
+        if queue.full():
+            queue.get_nowait()
+        queue.put_nowait(chunk)
+
     async def _listen_audio(self):
         print("[CROCK] 🎤 Mic started")
         loop = asyncio.get_event_loop()
 
         def callback(indata, frames, time_info, status):
+            if focus.enabled():
+                return
             # Locked (core/inputlock): this computer's microphone is not
             # listened to at all - not even for the wake word.
             if inputlock.held():
@@ -1940,7 +2009,7 @@ class JarvisLive:
             if not self.ui.muted and not self._phone_active:
                 data = indata.tobytes()
                 loop.call_soon_threadsafe(
-                    self.out_queue.put_nowait,
+                    self._enqueue_mic_audio, self.out_queue,
                     {"data": data, "mime_type": "audio/pcm"}
                 )
                 # Feed the live mic level to the HUD so the waveform reacts to
@@ -2065,7 +2134,7 @@ class JarvisLive:
                             self._resume_handle = _sru.new_handle
 
                     if response.data:
-                        if self._interrupted:
+                        if self._interrupted or focus.enabled():
                             pass  # discard: interrupted
                         else:
                             if self._turn_done_event and self._turn_done_event.is_set():
@@ -2238,6 +2307,9 @@ class JarvisLive:
                         self._turn_done_event.clear()
                     continue
 
+                if focus.enabled():
+                    self.set_speaking(False)
+                    continue
                 self.set_speaking(True)
 
                 # Batch all immediately-available chunks into one write to reduce
@@ -2301,7 +2373,11 @@ class JarvisLive:
                     pass
 
                 try:
-                    await asyncio.to_thread(stream.write, bytes(batch))
+                    # Recheck in the worker too: Focus may change after queueing.
+                    def write_audio(data):
+                        if not focus.enabled():
+                            stream.write(data)
+                    await asyncio.to_thread(write_audio, bytes(batch))
                 except (RuntimeError, asyncio.CancelledError):
                     break   # executor shutting down — exit cleanly
         except Exception as e:
@@ -2323,6 +2399,8 @@ class JarvisLive:
                     shown on the UI content panel. Waits for turn_complete event
                     instead of a fixed sleep so there is no unnecessary gap.
         """
+        if focus.enabled():
+            return
         memory   = load_memory()
         identity = memory.get("identity", {})
 
@@ -2516,6 +2594,9 @@ class JarvisLive:
         while True:
             await asyncio.sleep(10)
             alert = await asyncio.to_thread(self._sys_monitor.check)
+            if alert and focus.enabled():
+                self.ui.write_log(f"SYSTEM: {alert}")
+                continue
             if not alert or not self.session or not self._awake:
                 continue
             # Don't interrupt an active conversation
@@ -2537,7 +2618,7 @@ class JarvisLive:
         """Check user-configured topics once per day; speak alerts when new headlines appear."""
         await asyncio.sleep(300)          # wait 5 min after startup before first check
         while True:
-            if self.session and self._awake:
+            if self.session and self._awake and not focus.enabled():
                 # Don't interrupt if user spoke recently or JARVIS is mid-sentence
                 with self._speaking_lock:
                     speaking = self._is_speaking
@@ -2575,7 +2656,7 @@ class JarvisLive:
         while True:
             await asyncio.sleep(60)   # evaluate once per minute
 
-            if not self.session or not self._awake:
+            if not self.session or not self._awake or focus.enabled():
                 continue
 
             with self._speaking_lock:
@@ -2617,10 +2698,13 @@ class JarvisLive:
                 # No audio for 1 s → phone mic inactive, give PC mic back
                 self._phone_active = False
                 continue
+            if focus.enabled():
+                self._phone_active = False
+                continue
             self._phone_active = True   # phone is streaming — silence PC mic
             with self._speaking_lock:
                 speaking = self._is_speaking
-            if not speaking and not self.ui.muted:
+            if not speaking and not self.ui.muted and not focus.enabled():
                 try:
                     self.out_queue.put_nowait(chunk)
                 except asyncio.QueueFull:
@@ -2818,14 +2902,6 @@ class JarvisLive:
         # Enumerate audio devices off-thread. The settings drawer must never pay
         # for host-API enumeration on the Qt thread.
         audio_devices.prefetch()
-
-        # Record foreground laptop app durations for the Today Dashboard bar graph
-        try:
-            daily_log.start_app_tracker()
-            import atexit
-            atexit.register(daily_log.flush_app_usage)
-        except Exception as e:
-            print(f"[DailyLog] App tracker skipped: {e}")
 
         self._monitor_stop = threading.Event()
         if self._plugin_registry.has("whatsapp_tools") and self._plugin_registry.has("notion"):
@@ -3183,6 +3259,19 @@ def _exit_process(code: int = 0) -> None:
 
 def main():
     ui = JarvisUI("face.png")
+    # Tracking does not depend on an API key, a voice session, or a visible HUD.
+    try:
+        daily_log.start_app_tracker()
+        import atexit
+        atexit.register(daily_log.flush_app_usage)
+    except Exception as e:
+        print(f"[DailyLog] App tracker skipped: {e}")
+    # Optional read-only cloud sync (no-op unless cloud_sync_url & secret are set).
+    try:
+        from cloud_sync.sync_client import start_cloud_sync
+        start_cloud_sync()
+    except Exception as e:
+        print(f"[CloudSync] Skipped: {e}")
     holder: dict = {}
 
     def runner():

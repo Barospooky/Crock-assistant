@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>CROCKS Dashboard</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -143,88 +143,209 @@
     }
     #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 
-    /* ── TODAY DASHBOARD MODAL ── */
+    /* ── TODAY DASHBOARD (matches desktop TodayView, mobile-first) ── */
     .btn-today {
-      background: var(--adim); border: 1px solid rgba(99,102,241,0.35); color: var(--text);
-      padding: 5px 10px; border-radius: 8px; font-size: 10px; font-weight: 700;
+      background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.45); color: #00d4ff;
+      padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 700;
       letter-spacing: 1.2px; cursor: pointer; transition: opacity 0.15s;
     }
     .btn-today:hover { opacity: 0.85; }
     #today-modal {
-      position: fixed; inset: 0; background: rgba(4,6,12,0.92); backdrop-filter: blur(8px);
-      display: none; flex-direction: column; z-index: 50;
+      position: fixed; inset: 0; background: #00060a;
+      display: none; flex-direction: column; z-index: 50; color: #8ffcff;
+      overflow: hidden;
     }
     #today-modal.open { display: flex; }
     .tm-head {
-      display: flex; align-items: center; gap: 8px; padding: 14px 16px;
-      border-bottom: 1px solid var(--border); background: rgba(7,9,15,0.98);
+      flex-shrink: 0;
+      display: flex; flex-direction: column; gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      border-bottom: 1px solid #0d3347; background: #010d14;
+      position: relative; z-index: 2;
     }
-    .tm-title { font-size: 13px; font-weight: 700; letter-spacing: 2px; flex: 1; }
+    .tm-head-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .tm-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .tm-title-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .tm-title { font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #00d4ff; line-height: 1.1; }
+    .tm-date-sub { font-size: 10px; letter-spacing: 0.5px; color: #3a8a9a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tm-nav {
+      display: flex; align-items: center; gap: 5px; width: 100%;
+    }
     .tm-btn {
-      background: var(--surface); border: 1px solid var(--border); color: var(--text);
-      padding: 6px 11px; border-radius: 8px; font-size: 10px; font-weight: 700;
-      letter-spacing: 1px; cursor: pointer;
+      background: transparent; border: 1px solid #1a5c7a; color: #00d4ff;
+      height: 30px; padding: 0 9px; border-radius: 5px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.4px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .tm-btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .tm-btn:disabled { opacity: 0.5; cursor: wait; }
-    .tm-body { flex: 1; overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
-    .tm-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    @media (min-width: 560px) { .tm-kpis { grid-template-columns: repeat(4, 1fr); } }
+    .tm-btn:hover { background: #001f2e; border-color: #00d4ff; }
+    .tm-btn.active { background: #001f2e; color: #d8f8ff; border-color: #00d4ff; }
+    .tm-btn.icon { width: 30px; padding: 0; font-size: 15px; line-height: 1; }
+    .tm-btn:disabled { color: #3a8a9a; border-color: #0d3347; cursor: not-allowed; background: transparent; }
+    .tm-date-input {
+      flex: 1 1 auto; min-width: 0; height: 30px;
+      background: #010f18; color: #d8f8ff; border: 1px solid #1a5c7a;
+      border-radius: 5px; padding: 0 6px;
+      font-family: 'Cascadia Mono', 'Consolas', monospace;
+      font-size: 11px; color-scheme: dark; outline: none;
+    }
+    .tm-date-input:focus { border-color: #00d4ff; }
+    .tm-conn {
+      display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+      border-radius: 99px; font-size: 9px; font-weight: 700; letter-spacing: 0.9px;
+      border: 1px solid #0d3347; background: #010f18; color: #3a8a9a; text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .tm-conn.on { color: #00ff88; border-color: rgba(0,255,136,0.4); background: rgba(0,255,136,0.08); }
+    .tm-conn-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    @media (min-width: 780px) {
+      .tm-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; }
+      .tm-head-top { flex: 1; }
+      .tm-nav { width: auto; flex-shrink: 0; }
+      .tm-date-input { flex: 0 0 132px; }
+    }
+    /* Block flow (not flex column) so mobile Chrome never squishes cards or clips the donut */
+    .tm-body {
+      flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      display: block;
+      padding: 12px 12px calc(30px + env(safe-area-inset-bottom));
+    }
+    .tm-inner {
+      max-width: 1060px; margin: 0 auto;
+    }
+    .tm-kpis {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 560px) {
+      .tm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tm-kpi-top { grid-column: 1 / -1; }
+    }
     .tm-kpi {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px;
+      background: #010f18; border: 1px solid #0d3347; border-radius: 8px;
+      padding: 10px 12px; min-width: 0;
     }
-    .tm-kpi-lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted); }
-    .tm-kpi-val { font-size: 20px; font-weight: 700; margin-top: 2px; color: var(--text); }
-    .tm-kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .tm-recap {
-      background: var(--adim); border: 1px solid rgba(99,102,241,0.3); border-radius: 12px;
-      padding: 12px 14px; font-size: 13px; line-height: 1.55; white-space: pre-wrap;
+    .tm-kpi-lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.4px; color: #3a8a9a; }
+    .tm-kpi-val {
+      font-size: 19px; font-weight: 700; margin-top: 2px; color: #00d4ff;
+      font-family: 'Cascadia Mono', 'Consolas', monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tm-kpi-val.white { color: #d8f8ff; font-size: 16px; }
+    .tm-kpi-val.green { color: #00ff88; }
+    .tm-kpi-sub { font-size: 11px; color: #5ab8cc; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tm-grid {
+      display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 10px;
+      align-items: start;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 780px) {
+      .tm-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .tm-card-cat { order: -1; }
+    }
+    .tm-card {
+      background: #010d14; border: 1px solid #0d3347; border-radius: 8px;
+      padding: 12px 13px; display: block; min-width: 0; overflow: visible;
+    }
+    .tm-card-hdr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid #0d3347;
     }
     .tm-sec-title {
-      font-size: 10px; font-weight: 700; letter-spacing: 1.8px; color: var(--accent);
-      margin-bottom: 6px; text-transform: uppercase;
+      font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: #00d4ff;
+      text-transform: uppercase;
     }
-    .tm-bars { display: flex; flex-direction: column; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-    .tm-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; }
-    .tm-bar-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 500; }
-    .tm-bar-track { grid-column: 1 / -1; grid-row: 2; height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
-    .tm-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--green)); }
-    .tm-bar-row:nth-child(6n+2) .tm-bar-fill {background:#26d69c}
-    .tm-bar-row:nth-child(6n+3) .tm-bar-fill {background:#ffb547}
-    .tm-bar-row:nth-child(6n+4) .tm-bar-fill {background:#fa659c}
-    .tm-bar-row:nth-child(6n+5) .tm-bar-fill {background:#aa90ff}
-    .tm-bar-row:nth-child(6n) .tm-bar-fill {background:#649aff}
-    .tm-bar-val { font-size: 11px; color: var(--muted); white-space: nowrap; }
-    .tm-list { display: flex; flex-direction: column; gap: 6px; }
+    .tm-sec-meta {
+      font-size: 10px; color: #3a8a9a; font-family: 'Cascadia Mono', 'Consolas', monospace;
+      white-space: nowrap;
+    }
+    .tm-bars {
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    .tm-bar-row {
+      display: grid; grid-template-columns: minmax(90px, 145px) minmax(0, 1fr) auto;
+      align-items: center; gap: 10px; font-size: 12px; min-width: 0;
+    }
+    @media (max-width: 600px) {
+      .tm-bar-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 5px 8px;
+      }
+      .tm-bar-track { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 9px; }
+      .tm-bar-val { min-width: 0; font-size: 11px; }
+    }
+    .tm-bar-name {
+      color: #8ffcff; font-weight: 500; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; min-width: 0;
+    }
+    .tm-bar-track {
+      height: 12px; background: #010f18; border: 1px solid #0d3347;
+      border-radius: 99px; overflow: hidden; padding: 1px;
+    }
+    .tm-bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+    .tm-bar-val {
+      font-size: 11px; color: #5ab8cc; white-space: nowrap; text-align: right;
+      font-family: 'Cascadia Mono', 'Consolas', monospace; min-width: 96px;
+    }
+    .tm-donut-wrap {
+      display: flex; align-items: center; justify-content: center; padding: 6px 0 10px;
+    }
+    .tm-donut-svg { width: 196px; height: 196px; max-width: 100%; display: block; overflow: visible; }
+    .tm-donut-slice {
+      cursor: pointer; transition: opacity 0.16s ease, stroke-width 0.16s ease;
+    }
+    .tm-legend { display: flex; flex-direction: column; gap: 3px; }
+    .tm-legend-row {
+      display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 46px;
+      align-items: center; gap: 8px; padding: 7px 8px; border-radius: 5px;
+      border: 1px solid transparent; cursor: pointer; transition: background 0.14s, border-color 0.14s;
+    }
+    .tm-legend-row.hot { background: #001f2e; border-color: #1a5c7a; }
+    .tm-legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .tm-legend-name { font-size: 12px; font-weight: 600; color: #8ffcff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tm-legend-dur { font-size: 11px; font-weight: 700; color: #d8f8ff; font-family: 'Cascadia Mono', 'Consolas', monospace; }
+    .tm-legend-pct { font-size: 11px; color: #3a8a9a; text-align: right; font-family: 'Cascadia Mono', 'Consolas', monospace; }
+    .tm-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; font-size: 11px; color: #3a8a9a; padding: 4px 2px 6px; line-height: 1.4;
+    }
+    .tm-live { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: #00ff88; white-space: nowrap; }
+    .tm-live.archive { color: #3a8a9a; }
+    .tm-empty {
+      color: #3a8a9a; font-size: 12px; text-align: center; padding: 20px 10px; line-height: 1.5;
+    }
     .tm-item {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 12px; font-size: 13px; line-height: 1.45;
+      background: #010f18; border: 1px solid #0d3347; border-radius: 6px;
+      padding: 10px 12px; font-size: 13px; color: #8ffcff;
     }
-    .tm-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .tm-badge {
-      display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: 1px;
-      padding: 1px 6px; border-radius: 4px; margin-right: 6px; text-transform: uppercase;
-      background: rgba(99,102,241,0.18); color: var(--accent);
-    }
-    .tm-badge.done { background: var(--gdim); color: var(--green); }
-    .tm-badge.failed { background: rgba(248,113,113,0.16); color: #f87171; }
-    .tm-badge.upcoming { background: rgba(250,204,21,0.15); color: #facc15; }
   </style>
 </head>
 <body>
   <div id="toast"></div>
-  <div id="today-modal">
+  <div id="today-modal" class="open">
     <div class="tm-head">
-      <div class="tm-title" id="tm-title">📅 TODAY'S DASHBOARD</div>
-      <button class="tm-btn" id="tm-prev" onclick="shiftToday(-1)" title="Previous day">◀</button>
-      <button class="tm-btn" id="tm-next" onclick="shiftToday(1)" title="Next day" disabled>▶</button>
-      <button class="tm-btn pri" id="tm-recap-btn" onclick="runTodayRecap()">✦ AI RECAP</button>
-      <button class="tm-btn" onclick="loadToday()">↻</button>
-      <button class="tm-btn" onclick="closeToday()">✕</button>
+      <div class="tm-head-top">
+        <div class="tm-title-col">
+          <div class="tm-title" id="tm-title">TODAY</div>
+          <div class="tm-date-sub" id="tm-date-sub">Loading…</div>
+        </div>
+        <div class="tm-head-right">
+          <span class="tm-conn" id="tm-conn"><span class="tm-conn-dot"></span><span id="tm-conn-txt">Connecting</span></span>
+          <button class="tm-btn icon" onclick="loadToday()" title="Refresh">↻</button>
+        </div>
+      </div>
+      <div class="tm-nav">
+        <button class="tm-btn active" id="tm-today-btn" onclick="setTodayDate('today')">Today</button>
+        <button class="tm-btn" id="tm-yest-btn" onclick="setTodayDate('yesterday')">Yesterday</button>
+        <button class="tm-btn icon" id="tm-prev" onclick="shiftToday(-1)" title="Previous day">‹</button>
+        <input class="tm-date-input" id="tm-date-pick" type="date" onchange="onTodayDatePick(this.value)" title="Pick a date">
+        <button class="tm-btn icon" id="tm-next" onclick="shiftToday(1)" title="Next day" disabled>›</button>
+      </div>
     </div>
     <div class="tm-body" id="tm-body">
-      <div class="tm-item">Loading today's activity…</div>
+      <div class="tm-inner"><div class="tm-item">Loading today's activity…</div></div>
     </div>
   </div>
   <header>
@@ -252,11 +373,11 @@
   </footer>
 
   <script>
-    // ── Auth — bearer token ───────────────────────────────────────────────────
-    const _authToken  = sessionStorage.getItem('jarvis_token');
-    const _sessionKey = sessionStorage.getItem('jarvis_key');
+    // ── Auth — bearer token (auto-refreshed via persisted device token) ───────
+    let _authToken  = sessionStorage.getItem('jarvis_token');
+    let _sessionKey = sessionStorage.getItem('jarvis_key');
 
-    if (!_authToken) {
+    if (!_authToken && !localStorage.getItem('jarvis_device_token')) {
       location.replace(location.hash === '#today' ? '/login#today' : '/login');
     }
 
@@ -264,6 +385,49 @@
     function _authFetch(url, opts = {}) {
       opts.headers = Object.assign({}, opts.headers, _authHeader());
       return fetch(url, opts);
+    }
+
+    let _refreshInFlight = null;
+    async function _refreshSession() {
+      if (_refreshInFlight) return _refreshInFlight;
+      _refreshInFlight = (async () => {
+        const devTok = localStorage.getItem('jarvis_device_token');
+        if (!devTok) return 'revoked';
+        try {
+          const r = await fetch('/api/device-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ device_token: devTok }),
+          });
+          if (r.status === 401) {
+            localStorage.removeItem('jarvis_device_token');
+            sessionStorage.removeItem('jarvis_token');
+            sessionStorage.removeItem('jarvis_key');
+            return 'revoked';
+          }
+          const d = await r.json();
+          if (d && d.ok && d.token) {
+            _authToken = d.token;
+            _sessionKey = d.key || _sessionKey;
+            sessionStorage.setItem('jarvis_token', _authToken);
+            if (_sessionKey) sessionStorage.setItem('jarvis_key', _sessionKey);
+            _initCrypto(_sessionKey).then((ok) => {
+              _encReady = ok;
+              if (encBadge) {
+                encBadge.className = ok ? 'enc-badge on' : 'enc-badge off';
+                encBadge.textContent = ok ? 'AES-GCM' : 'NO ENC';
+              }
+            });
+            return 'ok';
+          }
+          return 'offline';
+        } catch {
+          return 'offline';
+        } finally {
+          _refreshInFlight = null;
+        }
+      })();
+      return _refreshInFlight;
     }
 
     // ── AES-256-GCM encryption (Web Crypto) ──────────────────────────────────
@@ -337,27 +501,146 @@
       }
     })();
 
-    // ── WebSocket ─────────────────────────────────────────────────────────────
+    // ── WebSocket (auto-reconnect + heartbeat + silent token refresh) ─────────
     const feed  = document.getElementById('feed');
     const pill  = document.getElementById('pill');
     const stTxt = document.getElementById('st');
     const wake  = document.getElementById('wake');
 
     const _wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const _wsUrl   = `${_wsProto}://${location.host}/ws?token=${encodeURIComponent(_authToken)}`;
-    const ws       = new WebSocket(_wsUrl);
+    let ws = null;
+    let _wsRetryMs = 1000;
+    let _wsRetryTimer = null;
+    let _wsPingTimer = null;
+    let _wsPongTimer = null;
+    let _wsConnectedOnce = false;
+    let _wsUnloading = false;
 
-    ws.onopen    = () => { sys('Remote session active.'); toast('Connected to CROCKS'); };
-    ws.onclose   = () => sys('Connection lost — refresh to reconnect.');
-    ws.onerror   = () => sys('Connection error.');
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.type === 'log')           append(m.speaker, m.text);
-      if (m.type === 'status')        setStatus(m.state);
-      if (m.type === 'wake')          sys('Wake word detected — connecting…');
-      if (m.type === 'sys')           sys(m.text);
-      if (m.type === 'file_received') _onFileReceived(m);
-    };
+    function _setConnBadge(connected, text) {
+      const b = document.getElementById('tm-conn');
+      const t = document.getElementById('tm-conn-txt');
+      if (b) b.className = connected ? 'tm-conn on' : 'tm-conn';
+      if (t) t.textContent = text;
+    }
+
+    function _stopWsTimers() {
+      if (_wsPingTimer) { clearInterval(_wsPingTimer); _wsPingTimer = null; }
+      if (_wsPongTimer) { clearTimeout(_wsPongTimer); _wsPongTimer = null; }
+    }
+
+    function _scheduleReconnect(immediate = false) {
+      if (_wsUnloading) return;
+      if (_wsRetryTimer) clearTimeout(_wsRetryTimer);
+      const delay = immediate ? 150 : _wsRetryMs;
+      _wsRetryMs = immediate ? 1000 : Math.min(15000, Math.round(_wsRetryMs * 1.8));
+      _wsRetryTimer = setTimeout(() => {
+        _wsRetryTimer = null;
+        _connectWs();
+      }, delay);
+    }
+
+    async function _connectWs() {
+      if (_wsUnloading) return;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+
+      if (!_authToken) {
+        const res = await _refreshSession();
+        if (res === 'revoked') {
+          location.replace(location.hash === '#today' ? '/login#today' : '/login');
+          return;
+        }
+        if (res !== 'ok') {
+          stTxt.textContent = 'Reconnecting…';
+          _scheduleReconnect(false);
+          return;
+        }
+      }
+
+      const url = `${_wsProto}://${location.host}/ws?token=${encodeURIComponent(_authToken)}`;
+      const sock = new WebSocket(url);
+      ws = sock;
+
+      sock.onopen = () => {
+        if (sock !== ws) return;
+        const isReconnect = _wsConnectedOnce;
+        _wsConnectedOnce = true;
+        _wsRetryMs = 1000;
+        _stopWsTimers();
+        if (isReconnect) {
+          sys('Reconnected to CROCKS.');
+          toast('Reconnected');
+        } else {
+          sys('Remote session active.');
+          toast('Connected to CROCKS');
+        }
+        stTxt.textContent = 'Active';
+        pill.className = 'pill on';
+        _setConnBadge(true, 'Connected');
+        // Heartbeat detects silently dropped mobile connections quickly
+        _wsPingTimer = setInterval(() => {
+          if (sock.readyState !== WebSocket.OPEN) return;
+          try { sock.send(JSON.stringify({ type: 'ping' })); } catch { return; }
+          if (_wsPongTimer) clearTimeout(_wsPongTimer);
+          _wsPongTimer = setTimeout(() => {
+            try { sock.close(); } catch {}
+          }, 8000);
+        }, 25000);
+      };
+
+      sock.onmessage = (e) => {
+        if (sock !== ws) return;
+        const m = JSON.parse(e.data);
+        if (m.type === 'pong') {
+          if (_wsPongTimer) { clearTimeout(_wsPongTimer); _wsPongTimer = null; }
+          return;
+        }
+        if (m.type === 'log')           append(m.speaker, m.text);
+        if (m.type === 'status')        setStatus(m.state);
+        if (m.type === 'wake')          sys('Wake word detected — connecting…');
+        if (m.type === 'sys')           sys(m.text);
+        if (m.type === 'file_received') _onFileReceived(m);
+      };
+
+      sock.onclose = async (ev) => {
+        if (sock !== ws) return;
+        _stopWsTimers();
+        ws = null;
+        if (_wsUnloading) return;
+        pill.className = 'pill';
+        stTxt.textContent = 'Reconnecting…';
+        _setConnBadge(false, 'Reconnecting…');
+        if (ev && ev.code === 4001) {
+          const res = await _refreshSession();
+          if (res === 'revoked') {
+            location.replace(location.hash === '#today' ? '/login#today' : '/login');
+            return;
+          }
+          _scheduleReconnect(res === 'ok');
+          return;
+        }
+        _scheduleReconnect(false);
+      };
+
+      sock.onerror = () => {
+        // onclose handles retry cleanly
+      };
+    }
+
+    window.addEventListener('beforeunload', () => {
+      _wsUnloading = true;
+      _stopWsTimers();
+      if (_wsRetryTimer) clearTimeout(_wsRetryTimer);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (!ws || ws.readyState === WebSocket.CLOSED) _scheduleReconnect(true);
+      }
+    });
+    window.addEventListener('online', () => {
+      if (!ws || ws.readyState === WebSocket.CLOSED) _scheduleReconnect(true);
+    });
+
+    _connectWs();
 
     function setStatus(s) {
       if (s === 'active') {
@@ -391,35 +674,176 @@
         .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     }
 
-    // ── Today's Dashboard ─────────────────────────────────────────────────────
+    // ── Today's Dashboard (matches desktop TodayView) ─────────────────────────
+    const _CAT_COLORS = {
+      'Design': '#9b59ff',         // Vivid violet
+      'Video Editing': '#ff7b29',  // Tangerine orange
+      'Audio & Voice': '#a3e635',  // Electric lime
+      'Productivity': '#ffd43b',   // Bright yellow
+      'Communication': '#00e676',  // Emerald green
+      'Coding & Dev': '#ff3b3b',   // Vivid red
+      'Research': '#00d4ff',       // Bright cyan
+      'Social Media': '#ff57b9',   // Hot pink
+      'Entertainment': '#c98a4b',  // Warm bronze
+      'System': '#7c8ea6',         // Cool slate gray
+      'Other': '#4f7dff',          // Royal blue
+    };
+    const _FALLBACK_PALETTE = ['#9b59ff', '#ff7b29', '#a3e635', '#ffd43b', '#00e676', '#ff3b3b', '#00d4ff', '#ff57b9', '#c98a4b', '#7c8ea6', '#4f7dff'];
+    function _catColor(name, idx) {
+      return _CAT_COLORS[name] || _FALLBACK_PALETTE[idx % _FALLBACK_PALETTE.length];
+    }
+
     let _todayDate = '';
     let _serverToday = '';
+    let _todayCategories = [];
+    let _todayColors = [];
+    let _todayTotalLabel = '0s';
+    let _todayHoverIdx = -1;
+
+    function _isoAddDays(iso, delta) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+    }
+
+    function _niceDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return {
+        full: dt.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+        day: dt.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }).toUpperCase(),
+      };
+    }
+
     function openToday() {
-      _todayDate = '';
-      _serverToday = '';
       document.getElementById('today-modal').classList.add('open');
       loadToday();
     }
-    if (_authToken && location.hash === '#today') openToday();
     function closeToday() {
       if (location.hash === '#today') history.replaceState(null, '', '/');
       document.getElementById('today-modal').classList.remove('open');
     }
+    function setTodayDate(which) {
+      if (which === 'today') {
+        _todayDate = _serverToday || '';
+      } else if (which === 'yesterday') {
+        if (_serverToday) _todayDate = _isoAddDays(_serverToday, -1);
+        else {
+          const dt = new Date();
+          dt.setDate(dt.getDate() - 1);
+          _todayDate = dt.toISOString().slice(0, 10);
+        }
+      }
+      loadToday();
+    }
+    function onTodayDatePick(val) {
+      if (!val) return;
+      if (_serverToday && val > _serverToday) val = _serverToday;
+      _todayDate = val;
+      loadToday();
+    }
     function shiftToday(delta) {
       const base = _todayDate || _serverToday;
       if (!base) return;
-      const [y, m, d] = base.split('-').map(Number);
-      const dt = new Date(Date.UTC(y, m - 1, d + delta));
-      const nxt = dt.toISOString().slice(0, 10);
+      const nxt = _isoAddDays(base, delta);
       if (_serverToday && nxt > _serverToday) return;
       _todayDate = nxt;
       loadToday();
     }
+
+    function _buildDonutSvg(cats, colors, totalLabel) {
+      const size = 204, cx = 102, cy = 102, r = 74, stroke = 20;
+      const circ = 2 * Math.PI * r;
+      let html = `<svg class="tm-donut-svg" viewBox="0 0 ${size} ${size}" id="tm-donut-svg">`;
+      html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#010f18" stroke-width="${stroke}"/>`;
+      html += `<circle cx="${cx}" cy="${cy}" r="${r + stroke / 2}" fill="none" stroke="#0d3347" stroke-width="1"/>`;
+      html += `<circle cx="${cx}" cy="${cy}" r="${r - stroke / 2}" fill="none" stroke="#0d3347" stroke-width="1"/>`;
+
+      const values = cats.map(c => Math.max(0, Number(c.seconds || c.pct || 0)));
+      const total = values.reduce((a, b) => a + b, 0);
+      const nonZero = values.filter(v => v > 0).length;
+      const gapLen = nonZero > 1 ? 3.5 : 0;
+      let offset = 0;
+
+      if (total > 0) {
+        cats.forEach((c, idx) => {
+          const v = values[idx];
+          if (v <= 0) return;
+          const raw = (v / total) * circ;
+          const seg = nonZero > 1 ? Math.max(2, raw - gapLen) : raw;
+          const dashOff = -(offset + gapLen / 2);
+          html += `<circle class="tm-donut-slice" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" `
+                + `fill="none" stroke="${colors[idx]}" stroke-width="${stroke}" `
+                + `stroke-dasharray="${seg.toFixed(2)} ${(circ - seg).toFixed(2)}" `
+                + `stroke-dashoffset="${dashOff.toFixed(2)}" `
+                + `transform="rotate(-90 ${cx} ${cy})" `
+                + `onmouseenter="setDonutHover(${idx})" onmouseleave="setDonutHover(-1)" `
+                + `onclick="setDonutHover(_todayHoverIdx === ${idx} ? -1 : ${idx})"/>`;
+          offset += raw;
+        });
+      }
+
+      html += `<text id="tm-donut-top" x="${cx}" y="${cy - 20}" text-anchor="middle" fill="#3a8a9a" font-size="10" font-weight="700" letter-spacing="1.4">${cats.length ? 'TOTAL' : ''}</text>`;
+      html += `<text id="tm-donut-mid" x="${cx}" y="${cy + 5}" text-anchor="middle" fill="${cats.length ? '#d8f8ff' : '#3a8a9a'}" font-size="20" font-weight="700" font-family="Cascadia Mono, Consolas, monospace">${cats.length ? esc(totalLabel) : '—'}</text>`;
+      html += `<text id="tm-donut-bot" x="${cx}" y="${cy + 24}" text-anchor="middle" fill="#5ab8cc" font-size="11">${cats.length ? (cats.length === 1 ? '1 category' : cats.length + ' categories') : 'No data'}</text>`;
+      html += `</svg>`;
+      return html;
+    }
+
+    function setDonutHover(idx) {
+      _todayHoverIdx = idx;
+      const slices = document.querySelectorAll('.tm-donut-slice');
+      slices.forEach(el => {
+        const i = Number(el.getAttribute('data-idx'));
+        if (idx < 0) {
+          el.style.opacity = '1';
+          el.setAttribute('stroke-width', '20');
+        } else if (i === idx) {
+          el.style.opacity = '1';
+          el.setAttribute('stroke-width', '26');
+        } else {
+          el.style.opacity = '0.3';
+          el.setAttribute('stroke-width', '20');
+        }
+      });
+      document.querySelectorAll('.tm-legend-row').forEach(el => {
+        el.classList.toggle('hot', Number(el.getAttribute('data-idx')) === idx);
+      });
+      const top = document.getElementById('tm-donut-top');
+      const mid = document.getElementById('tm-donut-mid');
+      const bot = document.getElementById('tm-donut-bot');
+      if (!top || !mid || !bot) return;
+      if (idx >= 0 && _todayCategories[idx]) {
+        const c = _todayCategories[idx];
+        top.textContent = String(c.app || '').toUpperCase();
+        top.setAttribute('fill', _todayColors[idx]);
+        mid.textContent = c.duration || '0s';
+        bot.textContent = `${c.pct}%`;
+      } else if (_todayCategories.length) {
+        top.textContent = 'TOTAL';
+        top.setAttribute('fill', '#3a8a9a');
+        mid.textContent = _todayTotalLabel;
+        bot.textContent = _todayCategories.length === 1 ? '1 category' : `${_todayCategories.length} categories`;
+      } else {
+        top.textContent = '';
+        mid.textContent = '—';
+        bot.textContent = 'No data';
+      }
+    }
+
     async function loadToday() {
       const body = document.getElementById('tm-body');
       try {
         const q = _todayDate ? `?date=${encodeURIComponent(_todayDate)}` : '';
-        const r = await _authFetch('/api/today' + q);
+        let r = await _authFetch('/api/today' + q);
+        if (r.status === 401) {
+          const res = await _refreshSession();
+          if (res === 'ok') {
+            r = await _authFetch('/api/today' + q);
+          } else if (res === 'revoked') {
+            location.replace('/login#today');
+            return;
+          }
+        }
         if (r.status === 401) {
           sessionStorage.removeItem('jarvis_token');
           sessionStorage.removeItem('jarvis_key');
@@ -432,104 +856,124 @@
           return;
         }
         if (!_serverToday) _serverToday = d.date || '';
+        const prevDate = _todayDate;
         _todayDate = d.date || _todayDate;
+        if (!prevDate && _todayDate > _serverToday) _serverToday = _todayDate;
+
+        const yesterday = _serverToday ? _isoAddDays(_serverToday, -1) : '';
         const isToday = (!_serverToday || _todayDate === _serverToday);
-        document.getElementById('tm-title').textContent =
-          `${isToday ? '📅 TODAY' : '📅 ACTIVITY'} · ${_todayDate}`;
-        const nextBtn = document.getElementById('tm-next');
-        if (nextBtn) nextBtn.disabled = isToday;
+        const isYesterday = (!!yesterday && _todayDate === yesterday);
+        const nd = _niceDate(_todayDate);
+
+        document.getElementById('tm-title').textContent = isToday ? 'TODAY' : (isYesterday ? 'YESTERDAY' : nd.day);
+        document.getElementById('tm-date-sub').textContent = `${nd.full} · ${_todayDate}`;
+        document.getElementById('tm-today-btn').classList.toggle('active', isToday);
+        document.getElementById('tm-yest-btn').classList.toggle('active', isYesterday);
+        document.getElementById('tm-next').disabled = isToday;
+        const pick = document.getElementById('tm-date-pick');
+        if (pick) {
+          if (_serverToday) pick.max = _serverToday;
+          pick.value = _todayDate;
+        }
+
         const st = d.stats || {};
-        let html = `
+        const apps = d.app_usage || [];
+        const cats = d.category_usage || [];
+        const totalTime = st.laptop_time || '0s';
+        const top = apps[0] || null;
+        _todayCategories = cats;
+        _todayColors = cats.map((c, i) => _catColor(c.app, i));
+        _todayTotalLabel = totalTime;
+        _todayHoverIdx = -1;
+
+        let html = `<div class="tm-inner">
           <div class="tm-kpis">
             <div class="tm-kpi">
-              <div class="tm-kpi-lbl">RECORDED TIME</div>
-              <div class="tm-kpi-val">${esc(st.laptop_time || '0s')}</div>
-              <div class="tm-kpi-sub">top: ${esc(st.top_app || '—')}</div>
-            </div>
-            <div class="tm-kpi">
-              <div class="tm-kpi-lbl">TASKS DONE</div>
-              <div class="tm-kpi-val">${esc(st.tasks_done ?? 0)}</div>
-              <div class="tm-kpi-sub">${esc(st.task_time || '0s')} spent</div>
+              <div class="tm-kpi-lbl">TOTAL TIME</div>
+              <div class="tm-kpi-val">${esc(totalTime)}</div>
+              <div class="tm-kpi-sub">${isToday ? 'today so far' : 'on ' + esc(_todayDate)}</div>
             </div>
             <div class="tm-kpi">
               <div class="tm-kpi-lbl">APPS &amp; SITES</div>
-              <div class="tm-kpi-val">${(d.app_usage || []).length}</div>
-              <div class="tm-kpi-sub">${(d.category_usage || []).length} ${d.category_usage?.length === 1 ? 'category' : 'categories'}</div>
+              <div class="tm-kpi-val green">${apps.length}</div>
+              <div class="tm-kpi-sub">${cats.length === 1 ? '1 category' : cats.length + ' categories'}</div>
             </div>
-            <div class="tm-kpi">
-              <div class="tm-kpi-lbl">REMINDERS</div>
-              <div class="tm-kpi-val">${esc(st.reminders_fired ?? 0)} / ${esc((st.reminders_fired || 0) + (st.reminders_upcoming || 0))}</div>
-              <div class="tm-kpi-sub">${esc(st.reminders_upcoming ?? 0)} left today</div>
+            <div class="tm-kpi tm-kpi-top">
+              <div class="tm-kpi-lbl">TOP APP</div>
+              <div class="tm-kpi-val white" title="${esc(top ? top.app : '')}">${esc(top ? top.app : '—')}</div>
+              <div class="tm-kpi-sub">${top ? esc(top.duration) + ' · ' + esc(top.pct) + '% of total' : 'no activity recorded'}</div>
             </div>
-          </div>`;
+          </div>
+          <div class="tm-grid">
+            <div class="tm-card tm-card-apps">
+              <div class="tm-card-hdr">
+                <div class="tm-sec-title">Time by app</div>
+                <div class="tm-sec-meta">${apps.length ? apps.length + ' tracked' : ''}</div>
+              </div>
+              <div class="tm-bars">`;
 
-        html += `<div class="tm-meta">Foreground time includes idle periods. Categories are estimated.</div>`;
-        for (const [heading, usage] of [['Time by app', d.app_usage || []], ['Time by category', d.category_usage || []]]) {
-          if (!usage.length) continue;
-          html += `<div><div class="tm-sec-title">${heading}</div><div class="tm-bars">`;
-          for (const a of usage) {
-            html += `<div class="tm-bar-row">` +
-                    `<div class="tm-bar-name">${esc(a.app)}</div>` +
-                    `<div class="tm-bar-track"><div class="tm-bar-fill" style="width:${Math.max(0, Math.min(100, Number(a.pct) || 0))}%"></div></div>` +
-                    `<div class="tm-bar-val">${esc(a.duration)} (${esc(a.pct)}%)</div></div>`;
-          }
-          html += `</div></div>`;
+        if (!apps.length) {
+          html += `<div class="tm-empty">${isToday ? 'Waiting for app activity.<br>Use any app for a few seconds and it will appear here.' : 'No app time was recorded on ' + esc(_todayDate) + '.'}</div>`;
+        } else {
+          apps.forEach((a, i) => {
+            const col = _catColor(a.category || '', i);
+            const pct = Math.max(1, Math.min(100, Math.round(Number(a.pct) || 0)));
+            html += `<div class="tm-bar-row">`
+                  + `<div class="tm-bar-name" title="${esc(a.app)}${a.category ? ' · ' + esc(a.category) : ''}">${esc(a.app)}</div>`
+                  + `<div class="tm-bar-track"><div class="tm-bar-fill" style="width:${pct}%;background:${col}"></div></div>`
+                  + `<div class="tm-bar-val">${esc(a.duration)} (${esc(a.pct)}%)</div></div>`;
+          });
         }
 
-        if (d.assignments?.length) {
-          html += '<div><div class="tm-sec-title">WhatsApp tasks saved to Notion</div>';
-          for (const a of d.assignments) {
-            html += `<div class="tm-item"><b>${esc(a.group)} &middot; ${esc(a.contact)}</b><br>${esc(a.task)}${a.due ? ' &middot; Due ' + esc(a.due) : ''}</div>`;
-          }
-          html += '</div>';
+        html += `</div></div>
+            <div class="tm-card tm-card-cat">
+              <div class="tm-card-hdr">
+                <div class="tm-sec-title">Time by category</div>
+                <div class="tm-sec-meta">${cats.length ? cats.length + ' groups' : ''}</div>
+              </div>
+              <div class="tm-donut-wrap">${_buildDonutSvg(cats, _todayColors, totalTime)}</div>
+              <div class="tm-legend">`;
+
+        if (!cats.length) {
+          html += `<div class="tm-empty">${isToday ? 'Waiting for activity…' : 'No category data for this date.'}</div>`;
+        } else {
+          cats.forEach((c, i) => {
+            html += `<div class="tm-legend-row" data-idx="${i}" `
+                  + `onmouseenter="setDonutHover(${i})" onmouseleave="setDonutHover(-1)" `
+                  + `onclick="setDonutHover(_todayHoverIdx === ${i} ? -1 : ${i})">`
+                  + `<span class="tm-legend-dot" style="background:${_todayColors[i]}"></span>`
+                  + `<span class="tm-legend-name">${esc(c.app)}</span>`
+                  + `<span class="tm-legend-dur">${esc(c.duration)}</span>`
+                  + `<span class="tm-legend-pct">${esc(c.pct)}%</span></div>`;
+          });
         }
-        if (d.recap) {
-          html += `<div><div class="tm-sec-title">AI Daily Recap</div><div class="tm-recap">${esc(d.recap)}</div></div>`;
-        }
-        if ((d.tasks || []).length) {
-          html += `<div><div class="tm-sec-title">Tasks & Time Spent</div><div class="tm-list">`;
-          for (const t of d.tasks) {
-            const cls = t.status === 'done' ? 'done' : (t.status === 'failed' ? 'failed' : '');
-            html += `<div class="tm-item"><span class="tm-badge ${cls}">${esc(t.status)}</span><b>${esc(t.title)}</b>` +
-                    `<div class="tm-meta">${esc(t.duration)} · ${esc(t.time)}${t.result ? ' — ' + esc(t.result) : ''}</div></div>`;
-          }
-          html += `</div></div>`;
-        }
-        if ((d.reminders_upcoming || []).length || (d.reminders_fired || []).length) {
-          html += `<div><div class="tm-sec-title">Reminders & Routines</div><div class="tm-list">`;
-          for (const rm of (d.reminders_upcoming || [])) {
-            html += `<div class="tm-item"><span class="tm-badge upcoming">UPCOMING ${esc(rm.time)}</span><b>${esc(rm.name)}</b>` +
-                    (rm.text ? `<div class="tm-meta">${esc(rm.text)}</div>` : '') + `</div>`;
-          }
-          for (const rm of (d.reminders_fired || [])) {
-            html += `<div class="tm-item"><span class="tm-badge done">DONE ${esc(rm.time)}</span><b>${esc(rm.name)}</b>` +
-                    (rm.text ? `<div class="tm-meta">${esc(rm.text)}</div>` : '') + `</div>`;
-          }
-          html += `</div></div>`;
-        }
-        if (!(d.app_usage || []).length) {
-          html += '<div class="tm-item">No app time recorded for this date.</div>';
-        }
+
+        html += `</div></div></div>
+          <div class="tm-foot">
+            <span>Foreground app time recorded while running (includes idle time). Categories are estimated.</span>
+            <span class="tm-live ${isToday ? '' : 'archive'}">${isToday ? '●  LIVE TRACKING' : 'ARCHIVE'}</span>
+          </div></div>`;
+
         body.innerHTML = html;
       } catch (e) {
         body.innerHTML = `<div class="tm-item">Error loading dashboard: ${esc(e.message || e)}</div>`;
       }
     }
-    async function runTodayRecap() {
-      const btn = document.getElementById('tm-recap-btn');
-      btn.disabled = true; btn.textContent = 'GENERATING…';
-      try {
-        const r = await _authFetch('/api/today/recap', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ date: _todayDate || '' }),
-        });
-        const d = await r.json();
-        if (d.ok) { toast('Recap updated'); await loadToday(); }
-        else toast(d.error || 'Recap failed');
-      } catch (_) { toast('Recap failed'); }
-      finally { btn.disabled = false; btn.textContent = '✦ AI RECAP'; }
+
+    // Load immediately on open + auto-refresh every 15s while viewing today
+    if (_authToken || localStorage.getItem('jarvis_device_token')) {
+      loadToday();
     }
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (!document.getElementById('today-modal').classList.contains('open')) return;
+      if (!_serverToday || _todayDate === _serverToday) loadToday();
+    }, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && document.getElementById('today-modal').classList.contains('open')) {
+        if (!_serverToday || _todayDate === _serverToday) loadToday();
+      }
+    });
 
     // ── File helpers ──────────────────────────────────────────────────────────
     function _fileIcon(name) {

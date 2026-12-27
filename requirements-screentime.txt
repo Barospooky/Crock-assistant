@@ -3,3 +3,4 @@ PyQt6>=6.6
 psutil>=5.9
 qrcode[pil]>=7.4
 Pillow>=10.0
+comtypes>=1.2; sys_platform == "win32"

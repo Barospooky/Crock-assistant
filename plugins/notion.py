@@ -561,6 +561,258 @@ def save_chat_tasks(contact, body):
             return False, f"Could not verify {title} ({type(exc).__name__}). Check Notion before retrying."
 
 
+_TASK_SECTIONS = {
+    "assigned_to_me": "Assigned to Me",
+    "assigned_by_me": "I Assigned",
+    "team": "Team Tasks",
+    "review": "Needs Review",
+}
+
+_DIRECTION_LABELS = {
+    "assigned_to_me": "Assigned to Me",
+    "assigned_by_me": "I Assigned",
+    "team": "Team",
+    "review": "Needs Review",
+}
+
+
+def _rich_text(value: str) -> list[dict]:
+    txt = str(value or "").strip()[:1900]
+    if not txt:
+        return []
+    return [{"type": "text", "text": {"content": txt}}]
+
+
+def _task_direction(item: dict) -> str:
+    raw = str(item.get("direction") or "").strip().lower()
+    if raw in _TASK_SECTIONS:
+        return raw
+    group = str(item.get("group") or "").strip().lower()
+    if group == "task assigned to me":
+        return "assigned_to_me"
+    if group == "i delegated":
+        return "assigned_by_me"
+    if group == "assigned to the team":
+        return "team"
+    return "review"
+
+
+def _ensure_child_page(token: str, parent_id: str, title: str) -> str:
+    """Find or create a single child page under parent_id (case-insensitive title match)."""
+    clean_title = (str(title or "").strip() or "Tasks")[:200]
+    matches = [
+        block["id"] for block in _children(token, parent_id)
+        if block.get("type") == "child_page"
+        and block["child_page"]["title"].strip().casefold() == clean_title.casefold()
+    ]
+    if len(matches) > 1:
+        raise RuntimeError(f"Two Notion pages are named '{clean_title}'. Rename one before saving.")
+    if matches:
+        return matches[0]
+    payload = {
+        "parent": {"page_id": parent_id},
+        "properties": {"title": {"title": [{"type": "text", "text": {"content": clean_title}}]}},
+    }
+    r = requests.post(f"{_NOTION_API}/pages", headers=_headers(token), json=payload, timeout=_TIMEOUT)
+    if r.status_code not in (200, 201):
+        err = (r.json() or {}).get("message") or r.text[:200]
+        raise RuntimeError(f"Could not create page '{clean_title}' (HTTP {r.status_code}): {err}")
+    return r.json()["id"]
+
+
+def _ensure_person_task_db(token: str, person_page_id: str, db_title: str) -> str:
+    """Find or create an inline Notion database (table) inside a person's page."""
+    clean_title = (str(db_title or "").strip() or "Tasks")[:200]
+    matches = [
+        block["id"] for block in _children(token, person_page_id)
+        if block.get("type") == "child_database"
+        and (block.get("child_database") or {}).get("title", "").strip().casefold() == clean_title.casefold()
+    ]
+    if len(matches) > 1:
+        raise RuntimeError(f"Two task tables are named '{clean_title}'. Rename one before saving.")
+    if matches:
+        return matches[0]
+    payload = {
+        "parent": {"type": "page_id", "page_id": person_page_id},
+        "is_inline": True,
+        "title": [{"type": "text", "text": {"content": clean_title}}],
+        "properties": {
+            "Task": {"title": {}},
+            "Person": {"rich_text": {}},
+            "Chat / Group": {"rich_text": {}},
+            "Direction": {
+                "select": {
+                    "options": [
+                        {"name": "Assigned to Me", "color": "blue"},
+                        {"name": "I Assigned", "color": "green"},
+                        {"name": "Team", "color": "purple"},
+                        {"name": "Needs Review", "color": "yellow"},
+                    ]
+                }
+            },
+            "Deadline": {"date": {}},
+            "Due Text": {"rich_text": {}},
+            "Sent": {"rich_text": {}},
+            "Status": {
+                "select": {
+                    "options": [
+                        {"name": "Pending", "color": "orange"},
+                        {"name": "Done", "color": "green"},
+                        {"name": "Needs Review", "color": "yellow"},
+                    ]
+                }
+            },
+            "Reminder": {"rich_text": {}},
+            "Task ID": {"rich_text": {}},
+        },
+    }
+    r = requests.post(f"{_NOTION_API}/databases", headers=_headers(token), json=payload, timeout=_TIMEOUT)
+    if r.status_code not in (200, 201):
+        err = (r.json() or {}).get("message") or r.text[:200]
+        raise RuntimeError(f"Could not create task table '{clean_title}' (HTTP {r.status_code}): {err}")
+    return r.json()["id"]
+
+
+def _db_has_task_id(token: str, db_id: str, task_id: str) -> bool:
+    r = requests.post(
+        f"{_NOTION_API}/databases/{db_id}/query",
+        headers=_headers(token),
+        json={"filter": {"property": "Task ID", "rich_text": {"equals": task_id}}, "page_size": 1},
+        timeout=_TIMEOUT,
+    )
+    if r.status_code != 200:
+        err = (r.json() or {}).get("message") or r.text[:200]
+        raise RuntimeError(f"Could not check existing tasks (HTTP {r.status_code}): {err}")
+    return bool((r.json() or {}).get("results"))
+
+
+def _deadline_iso_start(due_iso: str) -> Optional[str]:
+    from datetime import datetime
+    raw = str(due_iso or "").strip()
+    if not raw:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(raw, fmt)
+            if fmt == "%Y-%m-%d":
+                return dt.strftime("%Y-%m-%d")
+            return dt.astimezone().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _insert_task_row(token: str, db_id: str, task_id: str, item: dict, reminder_label: str = "") -> str:
+    direction = _task_direction(item)
+    person = str(item.get("person") or item.get("contact") or "Unknown").strip()[:100]
+    chat = str(item.get("contact") or "").strip()[:100]
+    task_text = (str(item.get("task") or "").strip() or "Untitled task")[:200]
+    due_text = str(item.get("due") or "").strip()
+    due_iso = str(item.get("due_iso") or "").strip()
+    sent_text = str(item.get("sent") or "").strip()
+    status_name = "Needs Review" if direction == "review" else "Pending"
+
+    props: dict = {
+        "Task": {"title": _rich_text(task_text)},
+        "Person": {"rich_text": _rich_text(person)},
+        "Chat / Group": {"rich_text": _rich_text(chat)},
+        "Direction": {"select": {"name": _DIRECTION_LABELS.get(direction, "Needs Review")}},
+        "Due Text": {"rich_text": _rich_text(due_text or due_iso)},
+        "Sent": {"rich_text": _rich_text(sent_text)},
+        "Status": {"select": {"name": status_name}},
+        "Reminder": {"rich_text": _rich_text(reminder_label or "—")},
+        "Task ID": {"rich_text": _rich_text(task_id)},
+    }
+    start = _deadline_iso_start(due_iso or due_text)
+    if start:
+        props["Deadline"] = {"date": {"start": start}}
+
+    payload = {"parent": {"database_id": db_id}, "properties": props}
+    r = requests.post(f"{_NOTION_API}/pages", headers=_headers(token), json=payload, timeout=_TIMEOUT)
+    if r.status_code not in (200, 201):
+        err = (r.json() or {}).get("message") or r.text[:200]
+        raise RuntimeError(f"Could not add task row (HTTP {r.status_code}): {err}")
+    return (r.json() or {}).get("id", "")
+
+
+def update_task_reminder_label(row_page_id: str, label: str) -> bool:
+    """Update the Reminder column on an already-created Notion task row."""
+    cfg = _cfg()
+    token = str(cfg.get("api_token") or "").strip()
+    if _effective_mode(cfg) != "api" or not token or not row_page_id:
+        return False
+    try:
+        r = requests.patch(
+            f"{_NOTION_API}/pages/{row_page_id}",
+            headers=_headers(token),
+            json={"properties": {"Reminder": {"rich_text": _rich_text(label or "—")}}},
+            timeout=_TIMEOUT,
+        )
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
+def save_structured_tasks(contact: str, body: str, records: list, *, reminder_labels: dict | None = None) -> tuple[bool, str, dict[str, str]]:
+    """Save tasks under 'Assigned to Me' / 'I Assigned' -> <Person> -> inline Notion database table."""
+    cfg = _cfg()
+    if _effective_mode(cfg) != "api" or cfg.get("database_id") or not records:
+        ok, msg = save_chat_tasks(contact, body)
+        if _effective_mode(cfg) != "api" and ok:
+            msg += " (Switch Notion to API token mode for per-person tables.)"
+        return ok, msg, {}
+    token = str(cfg.get("api_token") or "").strip()
+    parent = _extract_notion_id(cfg.get("parent_page_id") or "")
+    if not token or not parent:
+        return False, "Choose a page in Notion settings and click Save.", {}
+
+    labels = reminder_labels or {}
+    row_ids: dict[str, str] = {}
+    section_cache: dict[str, str] = {}
+    person_cache: dict[tuple[str, str], str] = {}
+    added_by_bucket: dict[str, int] = {}
+    skipped = 0
+
+    with _task_page_lock:
+        try:
+            for entry in records:
+                key, item = entry[0], entry[1]
+                direction = _task_direction(item)
+                section_title = _TASK_SECTIONS[direction]
+                person = str(item.get("person") or item.get("contact") or contact or "Unknown").strip()[:100]
+                if not person:
+                    person = "Unknown"
+
+                section_id = section_cache.get(section_title)
+                if not section_id:
+                    section_id = _ensure_child_page(token, parent, section_title)
+                    section_cache[section_title] = section_id
+
+                cache_key = (section_title.casefold(), person.casefold())
+                db_id = person_cache.get(cache_key)
+                if not db_id:
+                    person_page_id = _ensure_child_page(token, section_id, person)
+                    db_id = _ensure_person_task_db(token, person_page_id, f"{person} Tasks")
+                    person_cache[cache_key] = db_id
+
+                if _db_has_task_id(token, db_id, key):
+                    skipped += 1
+                    continue
+
+                row_id = _insert_task_row(token, db_id, key, item, labels.get(key, "—"))
+                if row_id:
+                    row_ids[key] = row_id
+                bucket = f"{section_title} → {person}"
+                added_by_bucket[bucket] = added_by_bucket.get(bucket, 0) + 1
+        except Exception as exc:
+            return False, f"Could not save structured tasks ({exc}). Check Notion before retrying.", row_ids
+
+    if not added_by_bucket:
+        return True, f"Already saved in Notion tables ({skipped} duplicate skipped).", row_ids
+    summary = ", ".join(f"{name} (+{count})" for name, count in added_by_bucket.items())
+    return True, f"Saved to Notion: {summary}.", row_ids
+
+
 def _extract_obj_title(obj: dict) -> str:
     if obj.get("object") == "database":
         parts = obj.get("title") or []
@@ -769,6 +1021,13 @@ PLUGIN_SETTINGS = {
             "label": "Page link",
             "placeholder": "Paste your Notion page link here",
             "advanced": True,
+        },
+        {
+            "key": "task_layout",
+            "type": "choice",
+            "label": "WhatsApp task layout",
+            "options": ["per_person_tables", "per_chat"],
+            "default": "per_person_tables",
         },
     ],
     "actions": [

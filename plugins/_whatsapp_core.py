@@ -37,12 +37,23 @@ def dispatch(target, body, mode="auto"):
     try:
         if mode == "cloud_api":
             return wt._send_cloud_api(target, body)
-        if mode == "desktop" or (mode == "auto" and wt._find_whatsapp_handles()[0]):
+        if mode == "desktop":
             return wt._send_desktop(target, body)
         if mode not in ("auto", "web"):
             return False, "Select Auto, Desktop or Web in WhatsApp settings."
-        if mode == "auto" and platform.system() == "Windows" and not wt._auto_web_available():
-            return wt._send_desktop(target, body)
+        if platform.system() == "Windows":
+            opened = wt._use_open_web(target, body=body)
+            if opened is not None:
+                return opened[0], opened[2]
+        if mode == "auto" and platform.system() == "Windows":
+            if wt._find_whatsapp_handles()[0]:
+                return wt._send_desktop(target, body)
+            if wt._web_login_active.is_set() or not wt._auto_web_available():
+                return wt._send_desktop(target, body)
+        if wt._web_login_active.is_set():
+            return False, "WhatsApp linking is in progress. Wait for the linking window to close. Nothing sent."
+        if wt._web_qr_required and wt._has_wa_profile():
+            return False, wt._web_link_hint()
         try:
             return wt._send_web(target, body, allow_fallback=(mode == "auto" and platform.system() == "Windows"))
         except wt._WebUnavailable:

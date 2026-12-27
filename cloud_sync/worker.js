@@ -387,16 +387,19 @@ const DASHBOARD_HTML = `<!DOCTYPE html>
 
 <script>
 const _CAT_COLORS = {
-  'Design': '#ff6b00',
-  'Research': '#00d4ff',
-  'Chat & Email': '#00ff88',
-  'Notes & Docs': '#ffcc00',
-  'Coding & Tech': '#ff3366',
-  'Music & Video': '#ffb547',
-  'System': '#3a8a9a',
-  'Other': '#007a99',
+  'Design': '#9b59ff',         // Vivid violet
+  'Video Editing': '#ff7b29',  // Tangerine orange
+  'Audio & Voice': '#a3e635',  // Electric lime
+  'Productivity': '#ffd43b',   // Bright yellow
+  'Communication': '#00e676',  // Emerald green
+  'Coding & Dev': '#ff3b3b',   // Vivid red
+  'Research': '#00d4ff',       // Bright cyan
+  'Social Media': '#ff57b9',   // Hot pink
+  'Entertainment': '#c98a4b',  // Warm bronze
+  'System': '#7c8ea6',         // Cool slate gray
+  'Other': '#4f7dff',          // Royal blue
 };
-const _FALLBACK = ['#00d4ff', '#00ff88', '#ffb547', '#ffcc00', '#ff3366', '#ff6b00', '#007a99'];
+const _FALLBACK = ['#9b59ff', '#ff7b29', '#a3e635', '#ffd43b', '#00e676', '#ff3b3b', '#00d4ff', '#ff57b9', '#c98a4b', '#7c8ea6', '#4f7dff'];
 const _catColor = (name, idx) => _CAT_COLORS[name] || _FALLBACK[idx % _FALLBACK.length];
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 

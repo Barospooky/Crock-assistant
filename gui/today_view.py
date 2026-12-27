@@ -38,16 +38,19 @@ def _bar_palette() -> tuple[str, ...]:
 
 
 def _category_color(name: str, fallback_idx: int) -> str:
-    """Stable color per creative-director category so colors don't jump between days."""
+    """Distinct, high-contrast color per universal + creative category."""
     fixed = {
-        "Design": C.ACC,
-        "Research": C.PRI,
-        "Chat & Email": C.GREEN,
-        "Notes & Docs": C.ACC2,
-        "Coding & Tech": C.MUTED_C,
-        "Music & Video": C.AMB,
-        "System": C.TEXT_DIM,
-        "Other": C.PRI_DIM,
+        "Design": "#9b59ff",         # Vivid violet
+        "Video Editing": "#ff7b29",  # Tangerine orange
+        "Audio & Voice": "#a3e635",  # Electric lime
+        "Productivity": "#ffd43b",   # Bright yellow
+        "Communication": "#00e676",  # Emerald green
+        "Coding & Dev": "#ff3b3b",   # Vivid red
+        "Research": "#00d4ff",       # Bright cyan
+        "Social Media": "#ff57b9",   # Hot pink
+        "Entertainment": "#c98a4b",  # Warm bronze
+        "System": "#7c8ea6",         # Cool slate gray
+        "Other": "#4f7dff",          # Royal blue
     }
     return fixed.get(name) or _bar_palette()[fallback_idx % len(_bar_palette())]
 

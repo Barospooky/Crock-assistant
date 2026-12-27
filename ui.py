@@ -104,7 +104,19 @@ class JarvisUI:
         self._app.setStyle("Fusion")
         self._win = MainWindow(face_path)
         self.root = _RootShim(self._app)
-        self._win.show()
+        if "--background" in sys.argv and self._win._ready:
+            if not self._win._background.tray:
+                self._win.showMinimized()
+        else:
+            self._win.show()
+
+    @property
+    def on_focus_change(self):
+        return self._win.on_focus_change
+
+    @on_focus_change.setter
+    def on_focus_change(self, cb):
+        self._win.on_focus_change = cb
 
     @property
     def muted(self) -> bool:
@@ -264,6 +276,10 @@ class JarvisUI:
 
     def show_today(self, day: str):
         self._win._today_sig.emit(day)
+
+    def show_notification(self, title: str, text: str):
+        """Thread-safe silent popup, also visible while the HUD is hidden."""
+        self._win._notification_sig.emit(title, text)
 
     def show_content(self, title: str, text: str):
         """Thread-safe: display content in the panel below the HUD."""

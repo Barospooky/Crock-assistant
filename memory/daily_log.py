@@ -172,7 +172,24 @@ def format_duration(seconds: float | int) -> str:
     return f"{hrs}h {m}m" if m else f"{hrs}h"
 
 
-_SKIP_PROCS = {"lockapp.exe", "idle", "system idle process", "searchhost.exe", "shellexperiencehost.exe"}
+_SKIP_PROCS = {
+    "lockapp.exe", "idle", "system idle process", "searchhost.exe",
+    "shellexperiencehost.exe", "startmenuexperiencehost.exe", "shellhost.exe",
+    "credentialuibroker.exe", "dwm.exe", "msiexec.exe", "enhancedui.exe",
+    "openwith.exe", "_unins.tmp", "screentime.exe", "msedgewebview2.exe",
+    "copilotapphost.exe", "systemsettingsadminflows.exe",
+}
+_HIDDEN_USAGE_LABELS = {
+    "screentime", "screen time", "startmenuexperiencehost", "shellhost",
+    "credentialuibroker", "dwm", "msiexec", "enhancedui", "openwith",
+    "_unins.tmp", "msedgewebview2", "copilotapphost", "systemsettingsadminflows",
+    "windows shell", "microsoft edge webview2 (app component)",
+    "windows settings (administrator actions)",
+}
+_BROWSER_PREFIX_RE = re.compile(
+    r"^(?:google chrome|microsoft edge|firefox|brave browser|brave|opera|safari|arc|comet|vivaldi)\s*·\s*",
+    re.IGNORECASE,
+)
 _APP_ALIASES = {
     "psexpresscore.exe": "Adobe Photoshop Express",
     "whatsapp.exe": "WhatsApp",
@@ -186,6 +203,11 @@ _APP_ALIASES = {
     "chrome.exe": "Google Chrome",
     "msedge.exe": "Microsoft Edge",
     "firefox.exe": "Firefox",
+    "brave.exe": "Brave",
+    "opera.exe": "Opera",
+    "comet.exe": "Comet",
+    "arc.exe": "Arc",
+    "vivaldi.exe": "Vivaldi",
     "code.exe": "Visual Studio Code",
     "antigravity.exe": "Antigravity IDE",
     "cursor.exe": "Cursor IDE",
@@ -202,46 +224,411 @@ _APP_ALIASES = {
 
 
 def _usage_display_name(name: str) -> str:
-    """Give old saved process labels the same names as new samples."""
-    low = name.strip().casefold()
+    """Give old and new labels clean, single names without browser-prefix clutter."""
+    raw = str(name or "").strip()
+    # Strip "Google Chrome · " / "Microsoft Edge · " so each website appears once
+    stripped = _BROWSER_PREFIX_RE.sub("", raw).strip()
+    if stripped and stripped != raw:
+        raw = stripped
+    low = raw.casefold()
     if low in ("jarvis / crock", "jarvis", "crock"):
         return "CROCKS"
     if low == "vs code":
         return "Visual Studio Code"
+    if low == "antigravity ide":
+        return "Antigravity IDE"
+    if low == "arduino ide":
+        return "Arduino IDE"
+    if low == "ltspice":
+        return "LTspice"
     if low == "windows app":
         return _APP_ALIASES["applicationframehost.exe"]
-    return _APP_ALIASES.get(low, _APP_ALIASES.get(low + ".exe", name))
+    if low == "x":
+        return "X (Twitter)"
+    return _APP_ALIASES.get(low, _APP_ALIASES.get(low + ".exe", raw))
+
+
+def _is_hidden_usage(name: str) -> bool:
+    low = str(name or "").strip().casefold()
+    return low in _HIDDEN_USAGE_LABELS or low in _SKIP_PROCS
 
 
 _BROWSER_TAB_TAGS = (
-    ("notion", "Notion"),
+    # Chat & Email
     ("whatsapp", "WhatsApp Web"),
-    ("youtube", "YouTube"),
-    ("github", "GitHub"),
     ("gmail", "Gmail"),
+    ("outlook", "Outlook"),
+    ("google meet", "Google Meet"),
+    ("microsoft teams", "Teams"),
+    ("slack", "Slack"),
+    ("discord", "Discord"),
+    ("telegram", "Telegram"),
+    ("zoom", "Zoom"),
+    # Design
     ("figma", "Figma"),
     ("canva", "Canva"),
+    ("behance", "Behance"),
+    ("dribbble", "Dribbble"),
+    ("pinterest", "Pinterest"),
+    ("adobe podcast", "Adobe Podcast"),
+    ("adobe", "Adobe"),
+    ("photopea", "Photopea"),
+    ("pixlr", "Pixlr"),
+    ("kapwing", "Kapwing"),
+    ("veed", "VEED"),
+    ("descript", "Descript"),
+    ("runway", "Runway"),
+    ("clipchamp", "Clipchamp"),
+    ("remove.bg", "Remove.bg"),
+    ("elevenlabs", "ElevenLabs"),
+    ("murf", "Murf"),
+    ("speechify", "Speechify"),
+    ("play.ht", "Play.ht"),
+    ("playht", "Play.ht"),
+    ("wellsaid", "WellSaid Labs"),
+    ("lovo", "LOVO"),
+    ("naturalreader", "NaturalReader"),
+    ("voicemaker", "Voicemaker"),
+    ("listnr", "Listnr"),
+    ("heygen", "HeyGen"),
+    ("synthesia", "Synthesia"),
+    ("auphonic", "Auphonic"),
+    ("cleanvoice", "Cleanvoice"),
+    ("teleprompter", "Teleprompter"),
+    ("riverside", "Riverside"),
+    ("soundtrap", "Soundtrap"),
+    ("midjourney", "Midjourney"),
+    ("spline", "Spline"),
+    ("rive", "Rive"),
+    ("penpot", "Penpot"),
+    ("loom", "Loom"),
+    ("framer", "Framer"),
+    ("miro", "Miro"),
+    # Notes & Docs
+    ("notion", "Notion"),
+    ("google docs", "Google Docs"),
+    ("google sheets", "Google Sheets"),
+    ("google slides", "Google Slides"),
+    ("google drive", "Google Drive"),
+    ("google calendar", "Google Calendar"),
+    ("trello", "Trello"),
+    ("asana", "Asana"),
+    ("clickup", "ClickUp"),
+    ("linear", "Linear"),
+    ("airtable", "Airtable"),
+    # Music & Video
+    ("youtube", "YouTube"),
+    ("netflix", "Netflix"),
+    ("spotify", "Spotify"),
+    ("prime video", "Prime Video"),
+    ("twitch", "Twitch"),
+    ("soundcloud", "SoundCloud"),
+    # Coding & Tech
+    ("github", "GitHub"),
+    ("gitlab", "GitLab"),
+    ("cloudflare", "Cloudflare"),
+    ("vercel", "Vercel"),
+    ("supabase", "Supabase"),
+    ("firebase", "Firebase"),
+    ("stack overflow", "Stack Overflow"),
+    ("localhost", "Localhost"),
+    # Research / AI / Social
+    ("chatgpt", "ChatGPT"),
+    ("claude", "Claude"),
+    ("gemini", "Gemini"),
+    ("perplexity", "Perplexity"),
+    ("linkedin", "LinkedIn"),
+    ("instagram", "Instagram"),
+    ("facebook", "Facebook"),
+    ("reddit", "Reddit"),
+    ("amazon", "Amazon"),
+    ("flipkart", "Flipkart"),
+)
+
+_BROWSER_GENERIC_TITLES = {
+    "", "new tab", "untitled", "about:blank", "chrome", "google chrome",
+    "microsoft edge", "edge", "safari", "firefox", "mozilla firefox",
+    "brave", "brave browser", "opera", "comet", "arc", "vivaldi",
+    "settings", "history", "downloads", "extensions", "bookmarks",
+    "incognito", "inprivate", "start page",
+}
+_EXTRACT_SITE_BROWSERS = {
+    "Google Chrome", "Microsoft Edge", "Safari", "Firefox",
+    "Brave", "Brave Browser", "Opera", "Comet", "Arc", "Vivaldi",
+}
+_WIN_BROWSER_PROCS = (
+    "chrome.exe", "msedge.exe", "brave.exe", "opera.exe",
+    "comet.exe", "arc.exe", "vivaldi.exe", "firefox.exe",
 )
 
 
-def _friendly_browser_name(base: str, title: str) -> str:
-    low_t = (title or "").strip().lower()
+def _clean_browser_title(title: str) -> str:
+    """Strip browser/profile/unread-count chrome from any browser window title."""
+    t = (title or "").replace("\u200b", "").replace("\ufeff", "").strip()
+    if not t:
+        return ""
+    for _ in range(3):
+        t = re.sub(
+            r"\s*[-–—]\s*(google chrome|microsoft edge|mozilla firefox|firefox|brave browser|brave|opera|comet|arc|vivaldi|safari|personal|work|guest|profile\s*\d+)\s*$",
+            "",
+            t,
+            flags=re.IGNORECASE,
+        ).strip()
+    # Strip Edge's "and 5 more pages"
+    t = re.sub(r"\s+and\s+\d+\s+more\s+pages?\s*$", "", t, flags=re.IGNORECASE).strip()
+    # Strip leading unread counters like "(3) "
+    t = re.sub(r"^\(\d+\+?\)\s*", "", t).strip()
+    return t
+
+
+def _extract_site_label(cleaned_title: str) -> str:
+    """Extract a short, readable website name from a Chrome/Edge tab title."""
+    if not cleaned_title or cleaned_title.casefold() in _BROWSER_GENERIC_TITLES:
+        return ""
+    # Split on common title separators ("Page - Site" or "Page | Site")
+    parts = [p.strip() for p in re.split(r"\s+(?:[-–—|•·])\s+", cleaned_title) if p.strip()]
+    if not parts:
+        return ""
+    # Prefer the rightmost non-generic segment (usually the website/brand name)
+    cand = parts[-1]
+    if len(parts) > 1 and (cand.casefold() in _BROWSER_GENERIC_TITLES or len(cand) <= 1):
+        cand = parts[-2]
+    # Remove domain scheme/www if a bare URL appears in the title
+    cand = re.sub(r"^https?://", "", cand, flags=re.IGNORECASE)
+    cand = re.sub(r"^www\.", "", cand, flags=re.IGNORECASE)
+    cand = cand.split("/")[0].strip()
+    if not cand or cand.casefold() in _BROWSER_GENERIC_TITLES:
+        return ""
+    return _clean_text(cand, 26)
+
+
+_DOMAIN_ALIASES = (
+    ("mail.google.com", "Gmail"),
+    ("drive.google.com", "Google Drive"),
+    ("docs.google.com/spreadsheets", "Google Sheets"),
+    ("docs.google.com/presentation", "Google Slides"),
+    ("docs.google.com", "Google Docs"),
+    ("meet.google.com", "Google Meet"),
+    ("calendar.google.com", "Google Calendar"),
+    ("gemini.google.com", "Gemini"),
+    ("web.whatsapp.com", "WhatsApp Web"),
+    ("canva.com", "Canva"),
+    ("canva.link", "Canva"),
+    ("figma.com", "Figma"),
+    ("notion.so", "Notion"),
+    ("notion.site", "Notion"),
+    ("github.com", "GitHub"),
+    ("gitlab.com", "GitLab"),
+    ("cloudflare.com", "Cloudflare"),
+    ("dash.cloudflare.com", "Cloudflare"),
+    ("vercel.com", "Vercel"),
+    ("supabase.com", "Supabase"),
+    ("firebase.google.com", "Firebase"),
+    ("stackoverflow.com", "Stack Overflow"),
+    ("youtube.com", "YouTube"),
+    ("youtu.be", "YouTube"),
+    ("netflix.com", "Netflix"),
+    ("primevideo.com", "Prime Video"),
+    ("spotify.com", "Spotify"),
+    ("twitch.tv", "Twitch"),
+    ("soundcloud.com", "SoundCloud"),
+    ("instagram.com", "Instagram"),
+    ("facebook.com", "Facebook"),
+    ("linkedin.com", "LinkedIn"),
+    ("reddit.com", "Reddit"),
+    ("tiktok.com", "TikTok"),
+    ("twitter.com", "X (Twitter)"),
+    ("x.com", "X (Twitter)"),
+    ("chat.openai.com", "ChatGPT"),
+    ("chatgpt.com", "ChatGPT"),
+    ("claude.ai", "Claude"),
+    ("perplexity.ai", "Perplexity"),
+    ("podcast.adobe.com", "Adobe Podcast"),
+    ("elevenlabs.io", "ElevenLabs"),
+    ("murf.ai", "Murf"),
+    ("speechify.com", "Speechify"),
+    ("play.ht", "Play.ht"),
+    ("wellsaidlabs.com", "WellSaid Labs"),
+    ("lovo.ai", "LOVO"),
+    ("naturalreaders.com", "NaturalReader"),
+    ("voicemaker.in", "Voicemaker"),
+    ("heygen.com", "HeyGen"),
+    ("synthesia.io", "Synthesia"),
+    ("auphonic.com", "Auphonic"),
+    ("cleanvoice.ai", "Cleanvoice"),
+    ("riverside.fm", "Riverside"),
+    ("soundtrap.com", "Soundtrap"),
+    ("photopea.com", "Photopea"),
+    ("pixlr.com", "Pixlr"),
+    ("kapwing.com", "Kapwing"),
+    ("veed.io", "VEED"),
+    ("descript.com", "Descript"),
+    ("runwayml.com", "Runway"),
+    ("clipchamp.com", "Clipchamp"),
+    ("remove.bg", "Remove.bg"),
+    ("midjourney.com", "Midjourney"),
+    ("spline.design", "Spline"),
+    ("rive.app", "Rive"),
+    ("penpot.app", "Penpot"),
+    ("loom.com", "Loom"),
+    ("behance.net", "Behance"),
+    ("dribbble.com", "Dribbble"),
+    ("pinterest.com", "Pinterest"),
+    ("slack.com", "Slack"),
+    ("discord.com", "Discord"),
+    ("teams.microsoft.com", "Teams"),
+    ("zoom.us", "Zoom"),
+    ("web.telegram.org", "Telegram"),
+    ("outlook.live.com", "Outlook"),
+    ("outlook.office.com", "Outlook"),
+    ("trello.com", "Trello"),
+    ("asana.com", "Asana"),
+    ("clickup.com", "ClickUp"),
+    ("linear.app", "Linear"),
+    ("airtable.com", "Airtable"),
+    ("miro.com", "Miro"),
+    ("stripe.com", "Stripe"),
+    ("amazon.", "Amazon"),
+    ("flipkart.com", "Flipkart"),
+    ("wikipedia.org", "Wikipedia"),
+)
+
+_UIA_LOCAL = threading.local()
+
+
+def _site_from_url(url: str) -> str:
+    """Turn a browser address-bar URL into a clean site name (e.g. canva.com -> Canva)."""
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    low = raw.casefold()
+    if low.startswith(("chrome://", "edge://", "about:", "chrome-extension://", "file://", "brave://", "opera://", "vivaldi://", "arc://", "comet://", "safari-resource://", "favorites://")):
+        return ""
+    no_scheme = re.sub(r"^https?://", "", raw, flags=re.IGNORECASE)
+    no_scheme = re.sub(r"^www\.", "", no_scheme, flags=re.IGNORECASE)
+    low_ns = no_scheme.casefold()
+    # Match known host/path aliases first (handles docs.google.com/spreadsheets, canva.com, etc.)
+    for prefix, label in _DOMAIN_ALIASES:
+        if low_ns.startswith(prefix) or low_ns.split("/")[0].endswith("." + prefix):
+            return label
+    host = low_ns.split("/")[0].split("?")[0].split(":")[0].strip()
+    if not host or "." not in host:
+        return "Localhost" if host == "localhost" else ""
+    # Strip common generic subdomains ("app.", "dash.", "studio.", "web.")
+    parts = [p for p in host.split(".") if p]
+    while len(parts) > 2 and parts[0] in ("www", "app", "dash", "studio", "web", "m", "portal", "my"):
+        parts.pop(0)
+    brand = parts[0] if len(parts) <= 2 else parts[-2]
+    if not brand or brand in ("newtab", "localhost"):
+        return ""
+    return _clean_text(brand.replace("-", " ").title(), 26)
+
+
+def _read_windows_browser_url(hwnd: int) -> str:
+    """Read active address bar URL from Chrome/Edge on Windows via UI Automation.
+
+    Uses a targeted AND condition first so rich web pages (Canva, Notion, Docs)
+    with many Edit controls inside the DOM never hide the browser address bar.
+    """
+    try:
+        import comtypes
+        import comtypes.client
+
+        uia = getattr(_UIA_LOCAL, "uia", None)
+        if uia is None:
+            try:
+                comtypes.CoInitialize()
+            except Exception:
+                pass
+            mod = comtypes.client.GetModule("UIAutomationCore.dll")
+            _UIA_LOCAL.mod = mod
+            uia = comtypes.client.CreateObject(mod.CUIAutomation, interface=mod.IUIAutomation)
+            _UIA_LOCAL.uia = uia
+        mod = _UIA_LOCAL.mod
+
+        root = uia.ElementFromHandle(hwnd)
+        if not root:
+            return ""
+
+        def _value_of(el) -> str:
+            try:
+                # UIA_ValuePatternId = 10002
+                pat = el.GetCurrentPattern(10002)
+                vp = pat.QueryInterface(mod.IUIAutomationValuePattern)
+                return str(vp.CurrentValue or "").strip()
+            except Exception:
+                return ""
+
+        # Fast exact lookup: UIA_ControlTypePropertyId=30003 (Edit=50004)
+        # AND UIA_NamePropertyId=30005 ("Address and search bar")
+        edit_cond = uia.CreatePropertyCondition(30003, 50004)
+        for addr_name in ("Address and search bar", "Search or enter web address"):
+            name_cond = uia.CreatePropertyCondition(30005, addr_name)
+            both = uia.CreateAndCondition(edit_cond, name_cond)
+            el = root.FindFirst(4, both)  # TreeScope_Descendants = 4
+            if el:
+                val = _value_of(el)
+                if val:
+                    return val
+
+        # Fallback scan (up to 60 Edit controls) for localized Chrome/Edge labels
+        edits = root.FindAll(4, edit_cond)
+        if not edits:
+            return ""
+        count = min(edits.Length, 60)
+        for i in range(count):
+            el = edits.GetElement(i)
+            name = (el.CurrentName or "").casefold()
+            if "address" in name or "search bar" in name or "web address" in name or name == "url":
+                val = _value_of(el)
+                if val:
+                    return val
+        return ""
+    except Exception:
+        return ""
+
+
+def _friendly_browser_name(base: str, title: str, url: str = "") -> str:
+    # 1. Exact domain from active browser URL (catches Canva "Doc", Notion, Stripe, etc.)
+    if url and base in _EXTRACT_SITE_BROWSERS:
+        site = _site_from_url(url)
+        if site:
+            return f"{base} · {site}"
+        # Explicit internal browser page (chrome://newtab, edge://settings, etc.)
+        low_u = url.strip().casefold()
+        if low_u.startswith(("chrome://", "edge://", "about:", "chrome-extension://")):
+            return base
+    elif url:
+        # Other browsers: match only known sites
+        low_u = re.sub(r"^https?://(www\.)?", "", url.strip(), flags=re.IGNORECASE).casefold()
+        for prefix, label in _DOMAIN_ALIASES:
+            if low_u.startswith(prefix) or low_u.split("/")[0].endswith("." + prefix):
+                return f"{base} · {label}"
+    # 2. Fallback to window title matching
+    cleaned = _clean_browser_title(title)
+    low_t = cleaned.casefold()
     for key, tag in _BROWSER_TAB_TAGS:
         if key in low_t:
             return f"{base} · {tag}"
+    if "twitter" in low_t or "x.com" in low_t or re.search(r"(?:^|\s)[/|•·-]\s*x$", low_t):
+        return f"{base} · X"
+    if base in _EXTRACT_SITE_BROWSERS:
+        site = _extract_site_label(cleaned)
+        if site:
+            return f"{base} · {site}"
     return base
 
 
-def _friendly_app_name(proc_name: str, title: str) -> str:
+def _friendly_app_name(proc_name: str, title: str, url: str = "") -> str:
     low_p = (proc_name or "").strip().lower()
     low_t = (title or "").strip().lower()
     if low_p in _SKIP_PROCS:
         return ""
     if "whatsapp" in low_p or ("applicationframehost" in low_p and "whatsapp" in low_t):
         return "WhatsApp"
-    if low_p in ("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"):
-        base = _APP_ALIASES.get(low_p, proc_name.removesuffix(".exe"))
-        return _friendly_browser_name(base, title)
+    if low_p in _WIN_BROWSER_PROCS:
+        base = _APP_ALIASES.get(low_p, proc_name.removesuffix(".exe").title())
+        return _friendly_browser_name(base, title, url=url)
     if low_p in ("python.exe", "pythonw.exe") and ("jarvis" in low_t or "crock" in low_t or "mark lviii" in low_t):
         return "CROCKS"
     if low_p in _APP_ALIASES:
@@ -251,7 +638,7 @@ def _friendly_app_name(proc_name: str, title: str) -> str:
 
 
 _MAC_SKIP_APPS = {"loginwindow", "screensaverengine", "screencaptureui"}
-_MAC_CHROMIUM_BROWSERS = ("google chrome", "microsoft edge", "brave browser", "arc", "opera")
+_MAC_CHROMIUM_BROWSERS = ("google chrome", "microsoft edge", "brave browser", "arc", "opera", "comet", "vivaldi")
 
 
 def _sample_macos_foreground_app() -> str:
@@ -276,13 +663,29 @@ def _sample_macos_foreground_app() -> str:
             return ""
         low = app.casefold()
         title = ""
-        # Best-effort active tab title (silently skipped if Automation permission isn't granted)
+        url = ""
+        # Best-effort active tab title + URL (silently skipped if Automation permission isn't granted)
         if low == "safari":
             tab_script = 'tell application "Safari" to if (count of windows) > 0 then get name of current tab of front window'
+            url_script = 'tell application "Safari" to if (count of windows) > 0 then get URL of current tab of front window'
         elif low in _MAC_CHROMIUM_BROWSERS:
             tab_script = f'tell application "{app}" to if (count of windows) > 0 then get title of active tab of front window'
+            url_script = f'tell application "{app}" to if (count of windows) > 0 then get URL of active tab of front window'
         else:
             tab_script = ""
+            url_script = ""
+        if url_script:
+            try:
+                ures = subprocess.run(
+                    ["osascript", "-e", url_script],
+                    capture_output=True,
+                    text=True,
+                    timeout=1.5,
+                )
+                if ures.returncode == 0:
+                    url = (ures.stdout or "").strip()
+            except Exception:
+                url = ""
         if tab_script:
             try:
                 tres = subprocess.run(
@@ -296,7 +699,7 @@ def _sample_macos_foreground_app() -> str:
             except Exception:
                 title = ""
         if tab_script:
-            return _friendly_browser_name(app, title)
+            return _friendly_browser_name(app, title, url=url)
         return _clean_text(app, 60)
     except Exception:
         return ""
@@ -333,7 +736,10 @@ def _sample_foreground_app() -> str:
             buf = ctypes.create_unicode_buffer(length + 1)
             user32.GetWindowTextW(hwnd, buf, length + 1)
             title = buf.value or ""
-        return _friendly_app_name(proc, title)
+        url = ""
+        if proc.strip().lower() in _WIN_BROWSER_PROCS:
+            url = _read_windows_browser_url(hwnd)
+        return _friendly_app_name(proc, title, url=url)
     except Exception:
         return ""
 
@@ -520,43 +926,73 @@ def record_assignment(key, item):
 
 
 def activity_category(app_name: str) -> str:
-    """Simple everyday activity group inferred from app/tab name."""
+    """Universal, general-purpose activity group inferred from app or site name."""
     name = app_name.casefold()
     for category, names in (
-        ("Chat & Email", (
+        ("Communication", (
             "whatsapp", "gmail", "outlook", "teams", "slack", "discord",
-            "zoom", "telegram", "google meet", "mail", "messages",
+            "zoom", "telegram", "google meet", "mail", "messages", "skype",
+        )),
+        ("Social Media", (
+            "instagram", "facebook", "linkedin", "reddit", "tiktok",
+            "twitter", "x.com", " · x", "x (twitter)", "snapchat",
+        )),
+        ("Video Editing", (
+            "premiere", "after effects", "final cut", "davinci", "capcut",
+            "imovie", "filmora", "camtasia", "screenflow", "vegas pro",
+            "sony vegas", "blender", "cinema 4d", "maya", "houdini", "nuke",
+            "clipchamp", "kapwing", "veed", "descript", "runway", "obs studio",
+            "obs64", "loom", "inshot", "resolve",
+        )),
+        ("Audio & Voice", (
+            "audition", "audacity", "logic pro", "ableton", "garageband",
+            "fl studio", "pro tools", "reaper", "cubase", "studio one",
+            "riverside", "soundtrap", "elevenlabs", "murf", "speechify",
+            "play.ht", "playht", "wellsaid", "lovo", "naturalreader",
+            "voicemaker", "listnr", "heygen", "synthesia", "adobe podcast",
+            "auphonic", "cleanvoice", "teleprompter", "voice memo",
+            "voice recorder", "sound recorder", "quicktime", "voiceover",
+            "narrat", "podcast", "krisp",
         )),
         ("Design", (
             "photoshop", "psexpress", "illustrator", "figma", "canva",
-            "indesign", "lightroom", "adobe xd", "premiere", "after effects",
-            "davinci", "capcut", "blender", "audition", "sketch", "affinity",
-            "framer", "behance", "dribbble", "pinterest", "photos", "acrobat",
+            "indesign", "lightroom", "adobe", "sketch", "affinity",
+            "behance", "dribbble", "pinterest", "photos", "gimp", "krita",
+            "coreldraw", "inkscape", "procreate", "pixelmator", "darktable",
+            "rawtherapee", "capture one", "photopea", "pixlr", "mspaint",
+            "paint.net", "paint 3d", "picsart", "snapseed", "remove.bg",
+            "midjourney", "penpot", "rive", "spline",
         )),
-        ("Notes & Docs", (
+        ("Productivity", (
             "notion", "notepad", "obsidian", "word", "excel", "powerpoint",
-            "onenote", "google docs", "google sheets", "google slides",
-            "trello", "asana", "clickup", "linear", "jira", "miro", "airtable",
+            "keynote", "onenote", "google docs", "google sheets", "google slides",
+            "google drive", "google calendar", "trello", "asana", "clickup",
+            "linear", "jira", "miro", "airtable", "acrobat", "monday",
+            "quickbooks", "zoho", "stripe",
         )),
-        ("Music & Video", (
-            "youtube", "spotify", "vlc", "netflix", "steam", "twitch",
-            "soundcloud", "apple music", "vimeo",
+        ("Entertainment", (
+            "youtube", "spotify", "vlc", "netflix", "prime video", "steam",
+            "twitch", "soundcloud", "apple music", "vimeo", "hotstar",
         )),
-        ("Coding & Tech", (
+        ("Coding & Dev", (
             "vs code", "visual studio code", "cursor", "antigravity", "github",
-            "gitlab", "pycharm", "python", "terminal", "powershell",
+            "gitlab", "cloudflare", "vercel", "supabase", "firebase",
+            "stack overflow", "localhost", "webflow", "framer",
+            "pycharm", "python", "terminal", "powershell",
             "command prompt", "arduino", "ltspice", "pcbnew", "kicad", "teensy",
         )),
         ("System", (
-            "file explorer", "windows app", "windows shell", "windows settings",
-            "webview2", "msedgewebview", "snipping tool", "snippingtool",
-            "shellhost", "startmenuexperiencehost", "systemsettings",
-            "credentialuibroker", "msiexec", "enhancedui", "openwith", "dwm",
-            "_unins", "crocks", "jarvis / crock",
+            "file explorer", "finder", "windows app", "windows shell",
+            "windows settings", "system settings", "webview2", "msedgewebview",
+            "snipping tool", "snippingtool", "shellhost", "startmenuexperiencehost",
+            "systemsettings", "credentialuibroker", "msiexec", "enhancedui",
+            "openwith", "dwm", "_unins", "crocks", "jarvis / crock",
+            "screen time", "screentime",
         )),
         ("Research", (
             "chrome", "edge", "firefox", "brave", "opera", "safari", "comet",
             "arc", "copilot", "chatgpt", "claude", "gemini", "perplexity",
+            "amazon", "flipkart", "wikipedia",
         )),
     ):
         if any(token in name for token in names):
@@ -575,11 +1011,25 @@ def get_today_summary(date_str: str | None = None) -> dict:
     fired, upcoming = _routines_for_day(day)
     memories = _memories_for_day(day)
 
-    # Merge old and new labels at read time, preserving saved durations.
-    raw_usage = {}
+    # Merge old and new labels at read time, hide tracker/OS noise, and keep the
+    # original browser category when stripping "Google Chrome · " / "Microsoft Edge · ".
+    raw_usage: dict[str, float] = {}
+    label_cats: dict[str, str] = {}
     for name, seconds in (doc.get("app_usage") or {}).items():
+        if _is_hidden_usage(name):
+            continue
         label = _usage_display_name(name)
-        raw_usage[label] = raw_usage.get(label, 0.0) + float(seconds or 0)
+        if _is_hidden_usage(label):
+            continue
+        secs = float(seconds or 0)
+        if secs <= 0:
+            continue
+        cat = activity_category(name)
+        if cat == "Other":
+            cat = activity_category(label)
+        raw_usage[label] = raw_usage.get(label, 0.0) + secs
+        if label not in label_cats or (label_cats[label] == "Other" and cat != "Other"):
+            label_cats[label] = cat
     sorted_usage = sorted(
         ((str(k), float(v or 0.0)) for k, v in raw_usage.items() if float(v or 0.0) >= 1.0),
         key=lambda kv: kv[1],
@@ -590,7 +1040,7 @@ def get_today_summary(date_str: str | None = None) -> dict:
     app_usage = [
         {
             "app": k,
-            "category": activity_category(k),
+            "category": label_cats.get(k, activity_category(k)),
             "seconds": round(v, 1),
             "duration": format_duration(v),
             "pct": round((v / max(total_laptop_secs, 1.0)) * 100, 1),
@@ -600,7 +1050,7 @@ def get_today_summary(date_str: str | None = None) -> dict:
     ]
     category_totals: dict[str, float] = {}
     for name, seconds in sorted_usage:
-        category = activity_category(name)
+        category = label_cats.get(name, activity_category(name))
         category_totals[category] = category_totals.get(category, 0.0) + seconds
     category_usage = [
         {"app": category, "seconds": round(seconds, 1),

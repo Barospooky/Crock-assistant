@@ -177,7 +177,7 @@ def _desktop_send(app_name: str, receiver: str, message: str) -> str:
         platform=app_name, to=receiver,
     )
 
-def _send_whatsapp(receiver: str, message: str) -> str:
+def _send_whatsapp(receiver: str, message: str, mode: str | None = None) -> str:
     """Use the same guarded transport as the plugin and confirmation dialog."""
     try:
         from plugins import _whatsapp_core as wa
@@ -188,7 +188,8 @@ def _send_whatsapp(receiver: str, message: str) -> str:
         return outcome.failed("send_message", str(exc), to=receiver, platform="WhatsApp")
 
     try:
-        sent, detail = transport.send_message_to(receiver, message)
+        sent, detail = (wa.dispatch(receiver, message, mode) if mode
+                        else transport.send_message_to(receiver, message))
     except Exception as exc:
         return outcome.unverified("send_message", f"Check the chat before retrying ({type(exc).__name__}).",
                                   platform="WhatsApp", to=receiver)
@@ -197,7 +198,12 @@ def _send_whatsapp(receiver: str, message: str) -> str:
     uncertain = ("unconfirmed", "send invoked", "outgoing message visible",
                  "could not verify an outgoing", "duplicate attempt", "before retrying")
     report = outcome.unverified if any(x in detail.lower() for x in uncertain) else outcome.failed
-    return report("send_message", detail, platform="WhatsApp", to=receiver)
+    result = report("send_message", detail, platform="WhatsApp", to=receiver)
+    if report is outcome.unverified:
+        result += (' Say: "I attempted to send it, but could not confirm it was sent. '
+                   'Please check WhatsApp before retrying." Do not say "I have sent it" '
+                   'or describe this only as a delivery uncertainty.')
+    return result
 
 
 def _send_telegram(receiver: str, message: str) -> str:
@@ -308,7 +314,10 @@ def send_message(
                               to=receiver)
     if _resolve_platform(platform) is _send_whatsapp:
         # The action registry runs this in an executor. Return the real outcome.
-        result = _send_whatsapp(receiver, message_text)
+        import re
+        words = re.split(r"[\s_-]+", platform.casefold())
+        mode = "desktop" if "desktop" in words else "web" if "web" in words else None
+        result = _send_whatsapp(receiver, message_text, mode) if mode else _send_whatsapp(receiver, message_text)
         if player:
             player.write_log(f"[msg] WhatsApp - {receiver}: " + (
                 "Sent. Delivery may still be pending." if result.startswith(f"status={outcome.DONE} ")
@@ -418,7 +427,7 @@ TOOL = {
             },
             "platform": {
                 "type": "STRING",
-                "description": "Platform: WhatsApp, Telegram, etc."
+                "description": "Platform: WhatsApp (saved mode), WhatsApp_Desktop (force Desktop), WhatsApp_Web (force linked Web), Telegram, etc. Use the requested WhatsApp variant when the user specifies Desktop or Web."
             }
         },
         "required": [

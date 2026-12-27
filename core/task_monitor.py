@@ -36,11 +36,15 @@ def _settings():
             or not all(get_plugin_enabled(k) for k in ("whatsapp_tools", "notion"))):
         return None
     names = tuple(dict.fromkeys(x.strip() for x in cfg.get("task_contacts", "").split(",") if x.strip()))
-    return mode, names
+    try:
+        interval = max(10, min(3600, int(cfg.get("poll_seconds") or 60)))
+    except (TypeError, ValueError):
+        interval = 60
+    return mode, names, interval
 
 
 def _check(wa, settings, name, stop):
-    mode, _ = settings
+    mode, _, _ = settings
     key = _hash(mode + "|" + name.casefold())
     data = json.loads(_FILE.read_text(encoding="utf8")) if _FILE.exists() else {}
     previous = data.get(key, {})
@@ -130,9 +134,9 @@ def monitor(stop, player):
                         player.write_log("SYS: " + name + " - " + message)
                     reported[name] = message
                 _status = datetime.now().strftime("%H:%M") + " | " + " / ".join(results)
-                remaining = 60
+                remaining = settings[2]
         except Exception as exc:
             _status = f"Task check failed ({type(exc).__name__}). Retrying in one minute."
-            remaining = 60
+            remaining = settings[2]
         stop.wait(2)
         remaining -= 2

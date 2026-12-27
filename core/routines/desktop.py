@@ -17,7 +17,8 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-_BASE = Path(__file__).resolve().parent.parent.parent
+from core.paths import data_dir
+_BASE = data_dir()
 _lock = threading.Lock()
 _engine = None
 

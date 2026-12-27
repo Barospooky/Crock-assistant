@@ -51,7 +51,15 @@ def _write_notify_script(task_name: str, message: str, os_name: str) -> Path:
         notify_block = f"""
 message = {msg_literal}
 import ctypes
-ctypes.windll.user32.MessageBoxW(None, message, "CROCK Reminder", 0x40000 | 0x10000 | 0x40)
+# Read the saved setting when the reminder fires, even if CROCKS is closed.
+import json
+from pathlib import Path
+try:
+    quiet = bool(json.loads(Path({str(_base_dir() / 'config' / 'api_keys.json')!r}).read_text(encoding="utf-8")).get("focus_mode", False))
+except Exception:
+    quiet = False
+flags = 0x40000 | 0x10000 | (0 if quiet else 0x40)
+ctypes.windll.user32.MessageBoxW(None, message, "CROCK Reminder", flags)
 
 """
 
@@ -121,6 +129,9 @@ def _schedule_windows(target_dt: datetime, task_name: str,
     pythonw = python_exe.parent / "pythonw.exe"
     if pythonw.exists():
         python_exe = pythonw
+    from core.paths import is_compiled
+    from xml.sax.saxutils import escape
+    arguments = f'--reminder-notify "{task_name}"' if is_compiled() else f'"{script_path}"'
 
     xml_path = _scripts_dir() / f"{task_name}.xml"
     xml_content = (
@@ -132,8 +143,8 @@ def _schedule_windows(target_dt: datetime, task_name: str,
         '    <Enabled>true</Enabled>\n'
         '  </TimeTrigger></Triggers>\n'
         '  <Actions><Exec>\n'
-        f'    <Command>{python_exe}</Command>\n'
-        f'    <Arguments>"{script_path}"</Arguments>\n'
+        f'    <Command>{escape(str(python_exe))}</Command>\n'
+        f'    <Arguments>{escape(arguments)}</Arguments>\n'
         '  </Exec></Actions>\n'
         '  <Settings>\n'
         '    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n'
@@ -263,6 +274,49 @@ def reminder(
     session_memory=None,
 ) -> str:
 
+    if _get_os() == "windows":
+        try:
+            from core import reminders
+            operation = parameters.get("operation", "create")
+            rid = str(parameters.get("reminder_id") or "")
+            if operation == "list":
+                rows = reminders.list_reminders()
+                text = "\n".join(reminders.describe(r) for r in rows) or "No managed reminders yet."
+                if player:
+                    player.show_content("Reminders", text)
+                return text
+            if operation == "cancel":
+                row = reminders.finish(rid)
+            elif operation == "complete":
+                row = reminders.finish(rid, "completed")
+            elif operation == "retry":
+                row = reminders.retry(rid)
+            elif operation == "snooze":
+                row = reminders.snooze(rid, parameters.get("minutes", 10))
+            elif operation in ("create", "edit"):
+                date, clock = parameters.get("date", ""), parameters.get("time", "")
+                delay = parameters.get("delay_minutes")
+                inferred = reminders.relative_text(parameters.get("message", ""))
+                if inferred and delay is None:
+                    delay = inferred[0]
+                when = f"{date}T{clock}" if date and clock else None
+                if delay is None and (date or clock) and not when:
+                    return "Specify both the date and time, including AM or PM when speaking."
+                if operation == "create":
+                    if not when and delay is None:
+                        return "What date and time should I remind you?"
+                    row = reminders.create(parameters.get("message", ""), when, parameters.get("destination"), delay_minutes=delay)
+                else:
+                    row = reminders.change(rid, message=inferred[1] if inferred else parameters.get("message"), when=when, delay_minutes=delay)
+            else:
+                return "Choose create, list, edit, cancel, complete, snooze, or retry."
+            result = reminders.describe(row)
+            if player:
+                player.write_log("[Reminder] " + result)
+            return result
+        except Exception as exc:
+            return f"Reminder change could not be completed: {exc}. Check the reminder list before retrying."
+
     date_str = parameters.get("date", "").strip()
     time_str = parameters.get("time", "").strip()
     message  = parameters.get("message", "Reminder").strip()
@@ -365,10 +419,15 @@ def _mirror_to_cloud(message: str, target_dt: datetime) -> str:
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
 TOOL = {
     "name": "reminder",
-    "description": "Use for all one-time reminders, including Google Calendar reminders. Schedules a system alert and copies to Calendar when enabled. Only claim Calendar success when confirmed.",
+    "description": "Manage one-time reminders: create, list, edit, cancel, complete, snooze, retry sync. For 'in 2 minutes' use delay_minutes=2, NOT a guessed date/time; CROCKS computes the time using its current clock. Message is just the task, e.g. 'Call mom'. For edits/cancellation, list first to obtain the exact reminder_id; ask if multiple reminders match. Ask for missing or ambiguous time/AM-PM. Dates use the computer's local timezone unless an ISO time offset is provided. Never invent IDs. Report Desktop and Google Calendar results separately; pending sync is not success. Existing legacy reminders/routines are managed separately.",
     "parameters": {
         "type": "OBJECT",
         "properties": {
+            "operation": {"type": "STRING", "enum": ["create", "list", "edit", "cancel", "complete", "snooze", "retry"]},
+            "reminder_id": {"type": "STRING", "description": "Exact ID returned by list; required for changes."},
+            "destination": {"type": "STRING", "enum": ["desktop", "calendar", "both"], "description": "New reminder destination. Omit to use saved Calendar-copy preference."},
+            "minutes": {"type": "INTEGER", "description": "Snooze minutes, default 10."},
+            "delay_minutes": {"type": "NUMBER", "description": "Create or move a reminder this many minutes from now. Use for relative requests; do not calculate a clock time yourself."},
             "date": {
                 "type": "STRING",
                 "description": "Date in YYYY-MM-DD format"
@@ -382,11 +441,7 @@ TOOL = {
                 "description": "Reminder message text"
             }
         },
-        "required": [
-            "date",
-            "time",
-            "message"
-        ]
+        "required": []
     },
     "handler": reminder,
 }

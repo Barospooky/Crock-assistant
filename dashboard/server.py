@@ -12,6 +12,8 @@ Install deps:  pip install fastapi "uvicorn[standard]" cryptography
 import asyncio
 import base64
 import hashlib
+import json
+import os
 import re
 import secrets
 import socket
@@ -71,6 +73,11 @@ def _make_uploads_dir() -> Path:
 
 
 UPLOADS_DIR = _make_uploads_dir()
+PAIRED_DEVICES_FILE = BASE_DIR / "config" / "paired_devices.json"
+
+
+def _hash_device_token(dev_tok: str) -> str:
+    return hashlib.sha256(dev_tok.encode("utf-8")).hexdigest()
 
 def _get_gemini_key() -> str | None:
     try:
@@ -732,7 +739,8 @@ class DashboardServer:
         self._connect_callback            = None
         self._pending_keys: dict[str, float] = {}
         self._throttle                    = _Throttle()
-        self._device_sessions: dict[str, dict] = {}  # device_token → {session_key}
+        self._device_lock                 = threading.RLock()
+        self._device_sessions: dict[str, dict] = self._load_paired_devices()  # sha256(device_token) → {session_key, created, last_seen}
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
         self._uploads_dir                 = UPLOADS_DIR
         # Set by serve() when the port could not be taken, so the UI can say
@@ -741,6 +749,69 @@ class DashboardServer:
         self._login_html                  = _read("login.html")
         self._app_html                    = _read("app.html")
         self.app                          = self._build_app()
+
+    # ── persistent paired devices ─────────────────────────────────────────
+
+    def _load_paired_devices(self) -> dict[str, dict]:
+        """Load hashed device tokens from disk so paired phones survive restarts."""
+        with self._device_lock:
+            if not PAIRED_DEVICES_FILE.exists():
+                return {}
+            try:
+                raw = json.loads(PAIRED_DEVICES_FILE.read_text(encoding="utf-8"))
+                if not isinstance(raw, dict):
+                    return {}
+                out: dict[str, dict] = {}
+                for tok_hash, meta in raw.items():
+                    if not isinstance(tok_hash, str) or not isinstance(meta, dict):
+                        continue
+                    sk = str(meta.get("session_key") or "").strip()
+                    if not sk:
+                        continue
+                    out[tok_hash] = {
+                        "session_key": sk,
+                        "created": float(meta.get("created") or time.time()),
+                        "last_seen": float(meta.get("last_seen") or time.time()),
+                    }
+                return out
+            except Exception as e:
+                print(f"[Dashboard] Could not load paired devices: {e}")
+                return {}
+
+    def _save_paired_devices(self) -> None:
+        """Atomically persist hashed device tokens to disk."""
+        with self._device_lock:
+            try:
+                PAIRED_DEVICES_FILE.parent.mkdir(parents=True, exist_ok=True)
+                tmp = PAIRED_DEVICES_FILE.with_name(PAIRED_DEVICES_FILE.name + ".tmp")
+                tmp.write_text(
+                    json.dumps(self._device_sessions, indent=2),
+                    encoding="utf-8",
+                )
+                for attempt in range(10):
+                    try:
+                        os.replace(tmp, PAIRED_DEVICES_FILE)
+                        break
+                    except PermissionError:
+                        if attempt == 9:
+                            raise
+                        time.sleep(0.03)
+            except Exception as e:
+                print(f"[Dashboard] Could not save paired devices: {e}")
+
+    def _register_device(self, session_key: str) -> str:
+        """Create and persist a new device token tied to session_key."""
+        dev_tok = secrets.token_urlsafe(32)
+        tok_hash = _hash_device_token(dev_tok)
+        now = time.time()
+        with self._device_lock:
+            self._device_sessions[tok_hash] = {
+                "session_key": session_key,
+                "created": now,
+                "last_seen": now,
+            }
+            self._save_paired_devices()
+        return dev_tok
 
     # ── one-time key management ───────────────────────────────────────────
 
@@ -907,13 +978,14 @@ class DashboardServer:
                 self._tokens[tok] = time.time()
                 self._token_keys[tok] = entered
                 self._aes_key(entered)                   # pre-derive & cache
+                dev_tok = self._register_device(entered)
                 if self._connect_callback:
                     self._connect_callback()
                 asyncio.create_task(self.broadcast(
                     {"type": "sys", "text": "Remote connection established."}
                 ))
-                # Bearer token in response body — no cookies needed (works on any browser/HTTP)
-                return JSONResponse({"ok": True, "token": tok})
+                # Bearer token + persistent device token in response body
+                return JSONResponse({"ok": True, "token": tok, "device_token": dev_tok})
             self._throttle.record_failure(who)
             return JSONResponse({"ok": False, "error": "Invalid or expired key"},
                                 status_code=401)
@@ -936,11 +1008,10 @@ class DashboardServer:
 
             del self._pending_keys[key]
             tok     = secrets.token_urlsafe(32)
-            dev_tok = secrets.token_urlsafe(32)
             self._tokens[tok] = time.time()
             self._token_keys[tok] = key
             self._aes_key(key)
-            self._device_sessions[dev_tok] = {"session_key": key}
+            dev_tok = self._register_device(key)
 
             if self._connect_callback:
                 self._connect_callback()
@@ -973,9 +1044,14 @@ class DashboardServer:
             except Exception:
                 return JSONResponse({"ok": False}, status_code=400)
             dev_tok = (body.get("device_token") or "").strip()
-            if not dev_tok or dev_tok not in self._device_sessions:
-                return JSONResponse({"ok": False}, status_code=401)
-            session_key = self._device_sessions[dev_tok]["session_key"]
+            tok_hash = _hash_device_token(dev_tok) if dev_tok else ""
+            with self._device_lock:
+                meta = self._device_sessions.get(tok_hash) if tok_hash else None
+                if not meta:
+                    return JSONResponse({"ok": False}, status_code=401)
+                session_key = meta["session_key"]
+                meta["last_seen"] = time.time()
+                self._save_paired_devices()
             tok = secrets.token_urlsafe(32)
             self._tokens[tok] = time.time()
             self._token_keys[tok] = session_key
@@ -1002,9 +1078,11 @@ class DashboardServer:
             # The caller's own token is kept, or pressing the button would log
             # out the person who pressed it.
             mine  = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
-            count = len(self._device_sessions)
+            with self._device_lock:
+                count = len(self._device_sessions)
+                self._device_sessions.clear()
+                self._save_paired_devices()
             live  = len(self._tokens) - (1 if mine in self._tokens else 0)
-            self._device_sessions.clear()
             keep = self._tokens.get(mine)
             self._tokens.clear()
             self._token_keys = {k: v for k, v in self._token_keys.items() if k == mine}
@@ -1203,7 +1281,10 @@ class DashboardServer:
             try:
                 while True:
                     data = await websocket.receive_json()
-                    if data.get("type") == "command":
+                    msg_type = data.get("type")
+                    if msg_type == "ping":
+                        await websocket.send_json({"type": "pong"})
+                    elif msg_type == "command":
                         enc = data.get("enc", "")
                         t   = self._decrypt(tok, enc) if enc else (data.get("text") or "").strip()
                         if t:
